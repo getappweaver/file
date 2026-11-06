@@ -12,6 +12,7 @@ file transfer. Core/client integration uses generic commands and WebNodes.
 - `commands/help/module.ts` — Help text and normalized command definition.
 - `fuzzy-file-search-provider.ts` — Filtered/scored workspace file discovery.
 - `workspace-file-view-provider.ts` — Workspace file preview capability.
+- `search-provider.ts` — Workspace search and `resource-view:v1` file opening, including optional heading slugs.
 - `stories.ts` — Guided tree, edit, diff, and commit demonstrations.
 - `landing.ts` — Data-only website content and media metadata.
 

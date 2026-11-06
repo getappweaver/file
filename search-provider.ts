@@ -6,6 +6,10 @@ import { z } from 'zod';
 import { ResourceViewV1 } from '@src/capabilities/resource-view.v1';
 import { SearchV1, type SearchResultV1 } from '@src/capabilities/search.v1';
 import { defineCapabilityProvider } from '@src/capabilities/types';
+import {
+  findMarkdownHeadingLine,
+  WORKSPACE_FILE_RESOURCE_VIEW_PROVIDER_ID,
+} from '@src/web/markdown-link';
 import type { WebNodeRoot } from '@src/web/ui-schema';
 
 import { resolveFileWorkspaceRoot } from './commands/shared/workspace-root';
@@ -16,7 +20,7 @@ import {
 import { renderFileViewWeb } from './commands/view/renderers/web';
 import { searchWorkspaceFilesSubstring } from './fuzzy-file-search-provider';
 
-const PROVIDER_ID = 'appweaver-file-plugin/resource-view/v1';
+const PROVIDER_ID = WORKSPACE_FILE_RESOURCE_VIEW_PROVIDER_ID;
 const MAX_CONTENT_OFFSET = 500;
 
 const CursorSchema = z.object({
@@ -29,6 +33,7 @@ const CursorSchema = z.object({
 const ResourceIdSchema = z.object({
   path: z.string().min(1),
   line: z.number().int().min(1).nullable(),
+  heading: z.string().min(1).optional(),
 });
 
 type RipgrepJsonMatch = {
@@ -351,11 +356,18 @@ export const fileResourceViewProvider = defineCapabilityProvider({
         };
       }
 
+      const headingLine =
+        result.type === 'ok' && !result.binary && resource.heading
+          ? findMarkdownHeadingLine(result.content, resource.heading)
+          : null;
+
+      const highlightLine = resource.line ?? headingLine;
+
       const baseView = renderFileViewWeb({
         commandAlias: 'file',
         result,
         previousDir: null,
-        highlightLine: resource.line,
+        highlightLine,
         lineScrollToken: null,
       });
 
@@ -364,7 +376,7 @@ export const fileResourceViewProvider = defineCapabilityProvider({
         meta: {
           ...baseView.meta,
           arguments: { path: resource.path },
-          options: resource.line === null ? {} : { line: resource.line },
+          options: highlightLine === null ? {} : { line: highlightLine },
         },
       };
 

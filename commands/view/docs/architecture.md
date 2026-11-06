@@ -11,6 +11,7 @@ Read-only preview command dispatched by adapter.ts/handleFile. It complements cr
 - `adapter.ts` — Adapts parsed view arguments to handleViewCommand and renders results as CLI text or web nodes, parsing path, previousDir, line and lineScrollToken with workspace-root resolution.
 - `definition.ts` — Defines the view subcommand metadata requiring a workspace-relative path argument with optional previousDir and line options.
 - `handler.ts` — Implements workspace-bounded file viewing with escape, not-found and directory checks, null-byte binary detection, and 256KB truncation returning a structured FileViewResult.
+- `renderers/web.ts` — Markdown file previews turn tables into cells and inline `[label](url)` / autolinks into real `<a href>` nodes (external URLs, heading hashes, and File `resource-view:v1` paths).
 
 ## Integration details
 

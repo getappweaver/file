@@ -1,4 +1,13 @@
 import {
+  createMarkdownFenceTracker,
+  headingDomId,
+  indexMarkdownHeadings,
+  parseMarkdownInline,
+  resolveMarkdownLink,
+  WORKSPACE_FILE_RESOURCE_VIEW_PROVIDER_ID,
+  type MarkdownHeadingIndexEntry,
+} from '@src/web/markdown-link';
+import {
   parseMarkdownTableSegments,
   type MarkdownTableAlignment,
   type MarkdownTableRow,
@@ -75,6 +84,8 @@ type CodeLineNodeProps = {
   language: string | null;
   scrollIntoView: boolean;
   scrollOnceKey: string | null;
+  headingId: string | null;
+  parseInlineLinks: boolean;
 };
 
 type MarkdownTableRowNodeProps = {
@@ -122,10 +133,119 @@ function lineNumberLinkNode(relativePath: string, lineNumber: number): WebNode {
   };
 }
 
-function codeLineNode(params: CodeLineNodeProps): WebNode {
+type MarkdownLinkNodesProps = {
+  text: string;
+  relativePath: string;
+  language: string | null;
+};
+
+function markdownLinkNodes(params: MarkdownLinkNodesProps): WebNode[] {
   const ui =
     params.language !== null ? `hljs-code:${params.language}` : 'hljs-code';
 
+  const segments = parseMarkdownInline({
+    text: params.text,
+    fileMentions: false,
+  });
+
+  const nodes: WebNode[] = [];
+
+  for (const segment of segments) {
+    if (segment.type === 'text') {
+      if (segment.text.length === 0) {
+        continue;
+      }
+
+      nodes.push({
+        type: 'element',
+        tag: 'text',
+        props: { ui, whiteSpace: 'pre-wrap' },
+        children: [{ type: 'text', value: segment.text }],
+      });
+
+      continue;
+    }
+
+    const resolved = resolveMarkdownLink({
+      destination: segment.destination,
+      currentPath: params.relativePath,
+      pathBase: segment.pathBase,
+      fileResourceProviderId: WORKSPACE_FILE_RESOURCE_VIEW_PROVIDER_ID,
+      localHeadingHrefPrefix: null,
+    });
+
+    if (resolved === null) {
+      nodes.push({
+        type: 'element',
+        tag: 'text',
+        props: { ui, whiteSpace: 'pre-wrap' },
+        children: [{ type: 'text', value: segment.raw }],
+      });
+
+      continue;
+    }
+
+    nodes.push({
+      type: 'element',
+      tag: 'link',
+      props: {
+        className: 'web-link web-file-view-md-link',
+        href: resolved.href,
+        ...(resolved.external ? { external: true } : {}),
+      },
+      children: [{ type: 'text', value: segment.label }],
+    });
+  }
+
+  if (nodes.length === 0) {
+    return [
+      {
+        type: 'element',
+        tag: 'text',
+        props: { ui, whiteSpace: 'pre-wrap' },
+        children: [{ type: 'text', value: ' ' }],
+      },
+    ];
+  }
+
+  return nodes;
+}
+
+function codeLineBodyNode(params: CodeLineNodeProps): WebNode {
+  const ui =
+    params.language !== null ? `hljs-code:${params.language}` : 'hljs-code';
+
+  if (!params.parseInlineLinks) {
+    return {
+      type: 'element',
+      tag: 'text',
+      props: {
+        className: 'web-file-view-code-text',
+        ui,
+        whiteSpace: 'pre-wrap',
+      },
+      children: [
+        { type: 'text', value: params.line.length === 0 ? ' ' : params.line },
+      ],
+    };
+  }
+
+  return {
+    type: 'element',
+    tag: 'text',
+    props: {
+      className: 'web-file-view-code-text',
+      whiteSpace: 'pre-wrap',
+    },
+    children: markdownLinkNodes({
+      text: params.line.length === 0 ? ' ' : params.line,
+      relativePath: params.relativePath,
+      language: params.language,
+    }),
+  };
+}
+
+function codeLineNode(params: CodeLineNodeProps): WebNode {
   return {
     type: 'element',
     tag: 'row',
@@ -133,6 +253,7 @@ function codeLineNode(params: CodeLineNodeProps): WebNode {
       gap: 'xs',
       itemAlign: 'baseline',
       className: `web-file-view-code-line${params.scrollIntoView ? ' web-file-view-code-line--target' : ''}`,
+      ...(params.headingId === null ? {} : { id: params.headingId }),
       ...(params.scrollIntoView ? { scrollIntoViewOnMount: true } : {}),
       ...(params.scrollOnceKey === null
         ? {}
@@ -140,18 +261,7 @@ function codeLineNode(params: CodeLineNodeProps): WebNode {
     },
     children: [
       lineNumberLinkNode(params.relativePath, params.lineNumber),
-      {
-        type: 'element',
-        tag: 'text',
-        props: {
-          className: 'web-file-view-code-text',
-          ui,
-          whiteSpace: 'pre-wrap',
-        },
-        children: [
-          { type: 'text', value: params.line.length === 0 ? ' ' : params.line },
-        ],
-      },
+      codeLineBodyNode(params),
     ],
   };
 }
@@ -192,10 +302,13 @@ function markdownTableRowNode(params: MarkdownTableRowNodeProps): WebNode {
           tag: 'text',
           props: {
             className: cellClasses,
-            ui: 'hljs-code:markdown',
             whiteSpace: 'pre-wrap',
           },
-          children: [{ type: 'text', value: cell.length === 0 ? ' ' : cell }],
+          children: markdownLinkNodes({
+            text: cell.length === 0 ? ' ' : cell,
+            relativePath: params.relativePath,
+            language: 'markdown',
+          }),
         };
       }),
     ],
@@ -246,6 +359,14 @@ function renderFileCodeContentNodes(
 ): WebNode[] {
   if (params.language === 'markdown') {
     const segments = parseMarkdownTableSegments(params.content);
+    const headings = indexMarkdownHeadings(params.content);
+
+    const headingByLine = new Map<number, MarkdownHeadingIndexEntry>(
+      headings.map((entry) => [entry.lineNumber, entry]),
+    );
+
+    const fence = createMarkdownFenceTracker();
+    const headingIdPrefix = `file-md-heading-${params.relativePath.replace(/[^A-Za-z0-9_-]+/g, '-')}`;
 
     return segments.map((segment): WebNode => {
       if (segment.type === 'lines') {
@@ -253,8 +374,11 @@ function renderFileCodeContentNodes(
           type: 'element',
           tag: 'stack',
           props: { gap: 'xs', className: 'web-file-view-code-lines' },
-          children: segment.lines.map((entry) =>
-            codeLineNode({
+          children: segment.lines.map((entry) => {
+            const inFence = fence.consume(entry.text);
+            const heading = headingByLine.get(entry.lineNumber);
+
+            return codeLineNode({
               relativePath: params.relativePath,
               line: entry.text,
               lineNumber: entry.lineNumber,
@@ -264,8 +388,13 @@ function renderFileCodeContentNodes(
                 params.highlightLine === entry.lineNumber
                   ? params.lineScrollToken
                   : null,
-            }),
-          ),
+              headingId:
+                heading === undefined
+                  ? null
+                  : headingDomId(headingIdPrefix, heading.slug),
+              parseInlineLinks: !inFence,
+            });
+          }),
         };
       }
 
@@ -294,6 +423,8 @@ function renderFileCodeContentNodes(
           scrollIntoView: params.highlightLine === index + 1,
           scrollOnceKey:
             params.highlightLine === index + 1 ? params.lineScrollToken : null,
+          headingId: null,
+          parseInlineLinks: false,
         }),
       ),
     },

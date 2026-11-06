@@ -96,13 +96,33 @@ a.web-file-view-line-number:focus-visible {
   text-decoration: underline;
 }
 
-.web-file-view-code-text.hljs {
+.web-file-view-code-text {
   display: table-cell;
   width: auto;
   padding: 0 0.55rem 0 var(--web-file-view-line-gap);
-  background: transparent;
   overflow-wrap: anywhere;
   vertical-align: top;
+}
+
+.web-file-view-code-text.hljs {
+  background: transparent;
+}
+
+.web-file-view-code-text .hljs {
+  display: inline;
+  padding: 0;
+  background: transparent;
+}
+
+.web-file-view-md-link {
+  color: var(--color-link, var(--color-accent, #8ab4f8));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.web-file-view-md-link:hover,
+.web-file-view-md-link:focus-visible {
+  color: var(--color-warning, #ffd166);
 }
 
 .web-file-view-md-table-cell,
@@ -115,6 +135,12 @@ a.web-file-view-line-number:focus-visible {
   overflow-wrap: normal;
   word-break: normal;
   vertical-align: top;
+}
+
+.web-file-view-md-table-cell .hljs {
+  display: inline;
+  padding: 0;
+  background: transparent;
 }
 
 .web-file-view-md-table-row > .web-file-view-md-table-cell:first-of-type {
@@ -140,6 +166,7 @@ a.web-file-view-line-number:focus-visible {
   text-align: right;
 }
 
+.web-file-view-code-line--target .web-file-view-code-text,
 .web-file-view-code-line--target .web-file-view-code-text.hljs,
 .web-file-view-code-line--target .web-file-view-md-table-cell,
 .web-file-view-code-line--target .web-file-view-md-table-cell.hljs {

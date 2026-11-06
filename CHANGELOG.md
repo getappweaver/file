@@ -4,9 +4,13 @@ All notable changes for each version are listed under the corresponding `v*.*.*`
 Tags and this file are updated by the post-commit hook when you commit with `--patch`, `--minor`, or `--major` (see CONTRIBUTING.md).
 You can also run `bun run release:changelog` to rewrite this file from tags.
 
+## [v4.6.0] - 2026-11-06
+
+- feat: render markdown links (361e29e)
+
 ## [v4.5.0] - 2026-10-26
 
-- feat: implemented universal search via search.v1 capability (9d14e3e)
+- feat: implemented universal search via search.v1 capability (8e198bd)
 
 ## [v4.4.0] - 2026-10-19
 
