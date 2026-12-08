@@ -8,6 +8,7 @@ import { SearchV1, type SearchResultV1 } from '@src/capabilities/search.v1';
 import { defineCapabilityProvider } from '@src/capabilities/types';
 import {
   findMarkdownHeadingLine,
+  parseMarkdownLineAnchor,
   WORKSPACE_FILE_RESOURCE_VIEW_PROVIDER_ID,
 } from '@src/web/markdown-link';
 import type { WebNodeRoot } from '@src/web/ui-schema';
@@ -32,7 +33,7 @@ const CursorSchema = z.object({
 
 const ResourceIdSchema = z.object({
   path: z.string().min(1),
-  line: z.number().int().min(1).nullable(),
+  line: z.number().int().min(1).nullish(),
   heading: z.string().min(1).optional(),
 });
 
@@ -356,9 +357,15 @@ export const fileResourceViewProvider = defineCapabilityProvider({
         };
       }
 
+      const headingLineAnchor =
+        resource.heading !== undefined
+          ? parseMarkdownLineAnchor(resource.heading)
+          : null;
+
       const headingLine =
         result.type === 'ok' && !result.binary && resource.heading
-          ? findMarkdownHeadingLine(result.content, resource.heading)
+          ? (headingLineAnchor?.line ??
+            findMarkdownHeadingLine(result.content, resource.heading))
           : null;
 
       const highlightLine = resource.line ?? headingLine;

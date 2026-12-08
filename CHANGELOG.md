@@ -4,9 +4,13 @@ All notable changes for each version are listed under the corresponding `v*.*.*`
 Tags and this file are updated by the post-commit hook when you commit with `--patch`, `--minor`, or `--major` (see CONTRIBUTING.md).
 You can also run `bun run release:changelog` to rewrite this file from tags.
 
+## [v4.6.1] - 2026-12-08
+
+- fix: resolve line anchors in resource-view links (b2ef81b)
+
 ## [v4.6.0] - 2026-11-06
 
-- feat: render markdown links (361e29e)
+- feat: render markdown links (7518a2d)
 
 ## [v4.5.0] - 2026-10-26
 
