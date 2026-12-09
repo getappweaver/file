@@ -15,3 +15,6 @@ Terminal web-presentation leaf delegated by plugins/file/commands/tree to isolat
 
 - `stylesheet.ts` — Decoupled presentation asset for the web execution path; provides scoped 'file-plugin-tree' WebStyleSheet consumed by web.ts to style modal, tree blocks/rows, inline forms, breadcrumbs and controls without coupling styling to WebNode construction or action logic.
 - `web.ts` — Transforms parent-validated directory data into stateful UI. Directory `⋮` menus expose creation and search alongside rename, diff, history, and deletion. These actions delegate to retained file/Git commands rather than implementing mutations in the renderer.
+- Live branches and continuations use generic fragment slots. Only the initial
+  page is included in the widget result. Demo stories keep their small fixture
+  trees inline so they can run without the fragment API.

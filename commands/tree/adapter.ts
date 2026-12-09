@@ -5,11 +5,13 @@ import type { FileCommandAdapterParams } from '../../types/adapter-params';
 
 import { resolveFileWorkspaceRoot } from '../shared/workspace-root';
 
+import { collectWorkspaceGitStatusDecorations } from './git-status';
 import { handleTreeCommand } from './handler';
 import { renderFileTreeBrowserWeb } from './renderers/web';
 import {
   listWorkspaceDirectoryEntries,
   parseTreeCliArgs,
+  readWorkspaceDirectoryEntries,
 } from './workspace-tree';
 
 type RenderTreeForWebProps = {
@@ -33,22 +35,32 @@ export function renderTreeForWeb(props: RenderTreeForWebProps): WebNodeRoot {
     parseTreeCliArgs(merged);
 
   const workspaceRoot = resolveFileWorkspaceRoot();
-  const listMaxDepth = Number.POSITIVE_INFINITY;
 
-  const list = listWorkspaceDirectoryEntries({
+  const source = {
     workspaceRoot,
     targetDirRelative,
     extFilter,
-    maxDepth: listMaxDepth,
-    expandedPaths,
-  });
+    revealPath: props.revealPath,
+    gitDecorations: collectWorkspaceGitStatusDecorations(workspaceRoot),
+  };
 
   return renderFileTreeBrowserWeb({
     commandAlias: props.commandAlias,
-    list,
+    list: listWorkspaceDirectoryEntries(source),
     extOption: props.extOption,
     expandedPaths,
     revealPath: props.revealPath,
+    inlineRows: null,
+    readDirectory: (dir, signal) => {
+      if (resolveFileWorkspaceRoot() !== workspaceRoot) {
+        throw new Error('Workspace changed; reopen the tree');
+      }
+
+      return readWorkspaceDirectoryEntries(
+        { ...source, targetDirRelative: dir },
+        signal,
+      );
+    },
   });
 }
 
@@ -91,21 +103,13 @@ export function parseTreeTokensFromParsed(parsed: ParsedCliInvocation): {
 export function adaptTreeCommand(
   params: FileCommandAdapterParams,
 ): string | WebNodeRoot {
-  const { restTokens, extOption, revealOption } = parseTreeTokensFromParsed(
-    params.parsed,
-  );
-
-  const expandedRaw = params.parsed.options.expanded;
-
-  const expandedOption =
-    typeof expandedRaw === 'string' && expandedRaw.trim().length > 0
-      ? expandedRaw
-      : null;
+  const { restTokens, extOption, expandedOption, revealOption } =
+    parseTreeTokensFromParsed(params.parsed);
 
   if (params.source === 'web') {
     return renderTreeForWeb({
       commandAlias: params.alias,
-      targetDirRelative: restTokens[0] ?? null,
+      targetDirRelative: parseTreeCliArgs(restTokens).targetDirRelative,
       extOption,
       expandedOption,
       revealPath: revealOption,

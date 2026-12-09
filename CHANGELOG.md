@@ -4,9 +4,13 @@ All notable changes for each version are listed under the corresponding `v*.*.*`
 Tags and this file are updated by the post-commit hook when you commit with `--patch`, `--minor`, or `--major` (see CONTRIBUTING.md).
 You can also run `bun run release:changelog` to rewrite this file from tags.
 
+## [v4.7.0] - 2026-12-09
+
+- feat: load File Tree pages using widget fragments (bfcf973)
+
 ## [v4.6.1] - 2026-12-08
 
-- fix: resolve line anchors in resource-view links (b2ef81b)
+- fix: resolve line anchors in resource-view links (66cbe14)
 
 ## [v4.6.0] - 2026-11-06
 

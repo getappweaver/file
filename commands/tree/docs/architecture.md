@@ -8,7 +8,7 @@ Read-only discovery surface within the plugins/file/commands aggregation — the
 
 ## Source map
 
-- `adapter.ts` — Bridges parsed CLI invocations to web or text execution via parseTreeTokensFromParsed, renderTreeForWeb (parseTreeCliArgs + listWorkspaceDirectoryEntries + renderFileTreeBrowserWeb) and adaptTreeCommand dispatch to handleTreeCommand.
+- `adapter.ts` — Bridges parsed CLI invocations to web or text execution. The live web path captures the selected workspace and Git decorations when opening the tree, then rechecks workspace selection for each lazy read.
 - `cli.ts` — Standalone CLI entry that strips --appweaver-workspace flag, shows help, parses maxDepth/target/ext via parseTreeCliArgs, and prints buildWorkspaceTree from cwd or AppWeaver workspace root.
 - `definition.ts` — Declares the tree SubcommandDefinition with variadic rest argument, ext/expanded/reveal options, examples, and header webWidget singleton configuration.
 - `git-status.ts` — Collects git decorations via git status --porcelain -z, parses nul-delimited entries into kind/priority, and bubbles file statuses to ancestor directories except deleted/renamed.
@@ -20,6 +20,6 @@ Read-only discovery surface within the plugins/file/commands aggregation — the
 - `adapter.ts` — Dual-surface dispatch bridge for this subcommand — routes already-parsed invocations from the file plugin's centralized dispatcher to either web rendering (parseTreeCliArgs + listWorkspaceDirectoryEntries + renderFileTreeBrowserWeb) or text execution (adaptTreeCommand/handleTreeCommand); owns no tree-building logic itself.
 - `cli.ts` — Standalone out-of-process entry point that bypasses plugin registration — strips --appweaver-workspace, parses args from cwd/workspace root, and directly prints buildWorkspaceTree text; provides direct CLI invocation path reusing the same core engine as the plugin-embedded flow.
 - `definition.ts` — Declares tree's variadic arguments, ext/expanded/reveal options, examples, and singleton header widget.
-- `git-status.ts` — Isolated decoration provider for the tree — parses git status --porcelain -z into prioritized kinds and bubbles child statuses to ancestors (excluding deleted/renamed); consumed by workspace-tree to annotate both text and web rows without coupling core filtering/tree logic to git.
+- `git-status.ts` — Parses `git status --porcelain -z` into prioritized kinds and bubbles child statuses to ancestors (excluding deleted/renamed). Refreshing the web tree updates its Git decorations.
 - `handler.ts` — Text-surface counterpart to adapter's web path — thin orchestration that merges restTokens/extOption via parseTreeCliArgs and returns buildWorkspaceTree text or formatted error for CLI/non-web callers.
-- `workspace-tree.ts` — Central engine of the subcommand — owns CLI arg parsing, workspace-contained resolution, IGNORE/IGNORE_EXT/.gitignore filtering, and construction of both text trees and expandable web rows with git decorations; depended on by adapter, cli, and handler as the single source of tree semantics.
+- `workspace-tree.ts` — Owns CLI parsing and text traversal. Web directory reads enumerate just the named directory without recursing into descendants or listing symlink entries. The web renderer pages those sorted rows with a continuation cursor and a serialized byte budget.

@@ -6,15 +6,15 @@ import {
   existsSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   statSync,
+  type Dirent,
   type Stats,
 } from 'fs';
-import { join, relative, resolve } from 'path';
+import { readdir } from 'fs/promises';
+import { isAbsolute, join, relative, resolve, sep } from 'path';
 
-import {
-  collectWorkspaceGitStatusDecorations,
-  type WorkspaceGitStatusDecoration,
-} from './git-status';
+import type { WorkspaceGitStatusDecoration } from './git-status';
 
 export type { WorkspaceGitStatusDecoration } from './git-status';
 
@@ -347,219 +347,154 @@ export function buildWorkspaceTree({
   return lines.join('\n');
 }
 
-export type WorkspaceDirEntry = {
-  name: string;
-  /** Relative path from workspace root using forward slashes. */
-  relativePosix: string;
-  isDirectory: boolean;
-};
-
-/** One row in the web file tree (same depth semantics as `buildWorkspaceTree` `maxDepth`). */
 export type WorkspaceTreeListRow = {
   name: string;
   relativePosix: string;
   isDirectory: boolean;
-  hasChildren: boolean;
-  loaded: boolean;
   git: WorkspaceGitStatusDecoration | null;
-  /** Spaces and `│` segments before the `├──` / `└──` connector. */
-  treePrefix: string;
-  connector: '├── ' | '└── ';
 };
 
 export type ListWorkspaceDirectoryResult =
   | { type: 'ok'; rows: WorkspaceTreeListRow[]; displayPath: string }
   | { type: 'error'; text: string };
 
-type CollectTreeRowsProps = {
-  workspaceRoot: string;
-  dirAbs: string;
-  treePrefix: string;
-  depth: number;
-  maxDepth: number;
-  extFilter: Set<string> | null;
-  expandedPaths: Set<string>;
-  gitignoreRules: IgnoreRule[];
-  rows: WorkspaceTreeListRow[];
-};
-
-function listVisibleTreeEntryNames(
-  dirAbs: string,
-  extFilter: Set<string> | null,
-  gitignoreRules: IgnoreRule[],
-): string[] {
-  return readdirSync(dirAbs)
-    .filter((e) => {
-      if (shouldIgnore(e)) {
-        return false;
-      }
-
-      const fullPath = join(dirAbs, e);
-      const stat = statIfExists(fullPath);
-
-      if (!stat) {
-        return false;
-      }
-
-      const isDir = stat.isDirectory();
-
-      if (
-        isIgnoredByGitignoreRules({
-          fullPath,
-          isDirectory: isDir,
-          rules: gitignoreRules,
-        })
-      ) {
-        return false;
-      }
-
-      if (!isDir && extFilter !== null) {
-        const ext = e.includes('.') ? e.slice(e.lastIndexOf('.')) : '';
-
-        return extFilter.has(ext);
-      }
-
-      return true;
-    })
-    .sort((a, b) => {
-      const pa = join(dirAbs, a);
-      const pb = join(dirAbs, b);
-      const da = statIfExists(pa)?.isDirectory() ?? false;
-      const db = statIfExists(pb)?.isDirectory() ?? false;
-
-      if (da !== db) {
-        return da ? -1 : 1;
-      }
-
-      return a.localeCompare(b);
-    });
-}
-
-function collectWorkspaceTreeRows(props: CollectTreeRowsProps): void {
-  const {
-    workspaceRoot,
-    dirAbs,
-    treePrefix,
-    depth,
-    maxDepth,
-    extFilter,
-    expandedPaths,
-    gitignoreRules,
-    rows,
-  } = props;
-
-  const nextGitignoreRules = [
-    ...gitignoreRules,
-    ...gitignoreRulesForDir({ dirAbs, workspaceRoot }),
-  ];
-
-  const names = listVisibleTreeEntryNames(
-    dirAbs,
-    extFilter,
-    nextGitignoreRules,
-  );
-
-  names.forEach((name, i) => {
-    const full = join(dirAbs, name);
-    const st = statIfExists(full);
-
-    if (!st) {
-      return;
-    }
-
-    const isDir = st.isDirectory();
-    const relPosix = relative(workspaceRoot, full).replace(/\\/g, '/');
-
-    const isLast = i === names.length - 1;
-    const connector: '├── ' | '└── ' = isLast ? '└── ' : '├── ';
-
-    const hasChildren = isDir
-      ? listVisibleTreeEntryNames(full, extFilter, nextGitignoreRules).length >
-        0
-      : false;
-
-    const loaded = isDir && (depth < maxDepth || expandedPaths.has(relPosix));
-
-    rows.push({
-      name,
-      relativePosix: relPosix,
-      isDirectory: isDir,
-      hasChildren,
-      loaded,
-      git: null,
-      treePrefix,
-      connector,
-    });
-
-    if (loaded) {
-      const childPrefix = isLast ? '    ' : '│   ';
-
-      collectWorkspaceTreeRows({
-        workspaceRoot,
-        dirAbs: full,
-        treePrefix: treePrefix + childPrefix,
-        depth: depth + 1,
-        maxDepth,
-        extFilter,
-        expandedPaths,
-        gitignoreRules: nextGitignoreRules,
-        rows,
-      });
-    }
-  });
-}
-
 type ListWorkspaceDirectoryEntriesProps = {
   workspaceRoot: string;
   targetDirRelative: string | null;
   extFilter: Set<string> | null;
-  /**
-   * Same as CLI/text `buildWorkspaceTree` maxDepth: `0` = only this directory;
-   * `1` = include immediate children of subfolders, etc.
-   */
-  maxDepth: number;
-  expandedPaths: Set<string>;
+  revealPath: string | null;
+  gitDecorations: Map<string, WorkspaceGitStatusDecoration>;
 };
+
+function resolveWebTreeDir(props: ListWorkspaceDirectoryEntriesProps): string {
+  const dir = resolveTreeTargetDir(props);
+  const rel = relative(realpathSync(props.workspaceRoot), realpathSync(dir));
+
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error('Path escapes workspace');
+  }
+
+  return dir;
+}
+
+type RenderDirectoryRowsProps = {
+  source: ListWorkspaceDirectoryEntriesProps;
+  dir: string;
+  entries: Dirent[];
+};
+
+function renderDirectoryRows({
+  source,
+  dir,
+  entries,
+}: RenderDirectoryRowsProps): Extract<
+  ListWorkspaceDirectoryResult,
+  { type: 'ok' }
+> {
+  const root = resolve(source.workspaceRoot);
+  const displayPath = relative(root, dir).split(sep).join('/') || '.';
+  const gitignoreRules: IgnoreRule[] = [];
+  let ancestor = root;
+
+  for (const segment of [
+    '.',
+    ...relative(root, dir).split(sep).filter(Boolean),
+  ]) {
+    ancestor = join(ancestor, segment);
+
+    gitignoreRules.push(
+      ...gitignoreRulesForDir({ dirAbs: ancestor, workspaceRoot: root }),
+    );
+  }
+
+  const rows = entries.flatMap((entry): WorkspaceTreeListRow[] => {
+    const isDirectory = entry.isDirectory();
+    const fullPath = join(dir, entry.name);
+    const dot = entry.name.lastIndexOf('.');
+    const ext = dot < 0 ? '' : entry.name.slice(dot);
+
+    if (
+      (!isDirectory && !entry.isFile()) ||
+      shouldIgnore(entry.name) ||
+      isIgnoredByGitignoreRules({
+        fullPath,
+        isDirectory,
+        rules: gitignoreRules,
+      }) ||
+      (!isDirectory && source.extFilter !== null && !source.extFilter.has(ext))
+    ) {
+      return [];
+    }
+
+    const relativePosix = relative(root, fullPath).split(sep).join('/');
+
+    return [
+      {
+        name: entry.name,
+        relativePosix,
+        isDirectory,
+        git: source.gitDecorations.get(relativePosix) ?? null,
+      },
+    ];
+  });
+
+  rows.sort((a, b) =>
+    compareWorkspaceTreeRows({ a, b, revealPath: source.revealPath }),
+  );
+
+  return { type: 'ok', rows, displayPath };
+}
+
+type CompareWorkspaceTreeRowsProps = {
+  a: WorkspaceTreeListRow;
+  b: WorkspaceTreeListRow;
+  revealPath: string | null;
+};
+
+export function compareWorkspaceTreeRows({
+  a,
+  b,
+  revealPath,
+}: CompareWorkspaceTreeRowsProps): number {
+  const isReveal = (row: WorkspaceTreeListRow) =>
+    revealPath === row.relativePosix ||
+    revealPath?.startsWith(`${row.relativePosix}/`) === true;
+
+  return (
+    Number(isReveal(b)) - Number(isReveal(a)) ||
+    Number(b.isDirectory) - Number(a.isDirectory) ||
+    a.name.localeCompare(b.name) ||
+    (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+  );
+}
 
 export function listWorkspaceDirectoryEntries(
   props: ListWorkspaceDirectoryEntriesProps,
 ): ListWorkspaceDirectoryResult {
   try {
-    const dirAbs = resolveTreeTargetDir({
-      workspaceRoot: props.workspaceRoot,
-      targetDirRelative: props.targetDirRelative,
+    const dir = resolveWebTreeDir(props);
+
+    return renderDirectoryRows({
+      source: props,
+      dir,
+      entries: readdirSync(dir, { withFileTypes: true }),
     });
-
-    const displayPath =
-      relative(props.workspaceRoot, dirAbs).replace(/\\/g, '/') || '.';
-
-    const rows: WorkspaceTreeListRow[] = [];
-
-    collectWorkspaceTreeRows({
-      workspaceRoot: props.workspaceRoot,
-      dirAbs,
-      treePrefix: '',
-      depth: 0,
-      maxDepth: props.maxDepth,
-      extFilter: props.extFilter,
-      expandedPaths: props.expandedPaths,
-      gitignoreRules: [],
-      rows,
-    });
-
-    const gitDecorations = collectWorkspaceGitStatusDecorations(
-      props.workspaceRoot,
-    );
-
-    rows.forEach((row) => {
-      row.git = gitDecorations.get(row.relativePosix) ?? null;
-    });
-
-    return { type: 'ok', rows, displayPath };
   } catch (err) {
     return {
       type: 'error',
       text: String(err instanceof Error ? err.message : err),
     };
   }
+}
+
+export async function readWorkspaceDirectoryEntries(
+  props: ListWorkspaceDirectoryEntriesProps,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const dir = resolveWebTreeDir(props);
+  const entries = await readdir(dir, { withFileTypes: true });
+  signal.throwIfAborted();
+
+  return renderDirectoryRows({ source: props, dir, entries });
 }

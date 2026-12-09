@@ -1,3 +1,5 @@
+import { WEB_FRAGMENT_MAX_BYTES } from '@src/web/fragment-protocol';
+import { registerWebFragment } from '@src/web/fragments';
 import type { WebAction, WebNode, WebNodeRoot } from '@src/web/ui-schema';
 import { stack, textNode } from '@src/web/widgets';
 
@@ -7,10 +9,11 @@ import {
   renderFileBreadcrumb,
 } from '../../shared/web-breadcrumb';
 
-import type {
-  ListWorkspaceDirectoryResult,
-  WorkspaceGitStatusDecoration,
-  WorkspaceTreeListRow,
+import {
+  compareWorkspaceTreeRows,
+  type ListWorkspaceDirectoryResult,
+  type WorkspaceGitStatusDecoration,
+  type WorkspaceTreeListRow,
 } from '../workspace-tree';
 
 import { filePluginTreeStylesheet } from './stylesheet';
@@ -300,20 +303,6 @@ function treeGitStatusBadge(props: {
       className: `web-tree-git-badge web-tree-git-${props.status.kind} web-tree-git-scope-${props.status.scope}`,
     },
   };
-}
-
-type WorkspaceTreeListRowWithDepth = WorkspaceTreeListRow & {
-  depth: number;
-};
-
-function rowDepth(row: WorkspaceTreeListRow): number {
-  return row.treePrefix.length / 4;
-}
-
-function rowsWithDepth(
-  rows: WorkspaceTreeListRow[],
-): WorkspaceTreeListRowWithDepth[] {
-  return rows.map((r) => ({ ...r, depth: rowDepth(r) }));
 }
 
 function fileTreeItemId(relativePosix: string): string {
@@ -870,153 +859,209 @@ function fileTreeSummaryLine(params: {
   };
 }
 
-/**
- * Same depth semantics as `collectWorkspaceTreeRows`: flat DFS rows → nested
- * `treeItem` nodes so the host `tag: 'tree'` gets collapse/expand-all and folding.
- */
-function buildFileTreeItemsFromRows(params: {
-  rows: WorkspaceTreeListRowWithDepth[];
+type FileTreePageContext = {
   commandAlias: string;
   displayPath: string;
   extOption: string | null;
   expandedPaths: Set<string>;
   revealPath: string | null;
-  startIndex: number;
-  levelDepth: number;
-}): { nodes: WebNode[]; nextIndex: number } {
-  const {
-    rows,
-    commandAlias,
-    displayPath,
-    extOption,
-    expandedPaths,
-    revealPath,
-    startIndex,
-    levelDepth,
-  } = params;
+  readDirectory:
+    | ((
+        dir: string,
+        signal: AbortSignal,
+      ) => Promise<Extract<ListWorkspaceDirectoryResult, { type: 'ok' }>>)
+    | null;
+  inlineRows: WorkspaceTreeListRow[] | null;
+};
 
-  const nodes: WebNode[] = [];
-  let i = startIndex;
+type FileTreePageRequest = {
+  context: FileTreePageContext;
+  dir: string;
+  after: WorkspaceTreeListRow | null;
+};
 
-  while (i < rows.length && rows[i].depth === levelDepth) {
-    const row = rows[i];
-    i += 1;
-    let childNodes: WebNode[] = [];
+function directoryFragment({
+  context,
+  dir,
+  after,
+}: FileTreePageRequest): WebNode {
+  const readDirectory = context.readDirectory;
 
-    if (
-      row.isDirectory &&
-      i < rows.length &&
-      rows[i].depth === levelDepth + 1
-    ) {
-      const nested = buildFileTreeItemsFromRows({
-        rows,
+  if (!readDirectory) {
+    return stack(
+      (context.inlineRows ?? [])
+        .filter((row) => parentDir(row.relativePosix) === dir)
+        .map((row) => fileTreeRow(context, row)),
+      'xs',
+    );
+  }
+
+  const fragmentId = registerWebFragment(async (signal) => {
+    const { rows } = await readDirectory(dir, signal);
+
+    return { nodes: fileTreePage({ context, dir, after, rows }) };
+  });
+
+  return {
+    type: 'element',
+    tag: 'fragment',
+    props: {
+      fragmentId,
+      ...(after
+        ? { label: 'Load more' }
+        : { fragmentAutoLoad: true, label: 'Load folder' }),
+      lazyLoadingLabel: 'Loading folder…',
+    },
+  };
+}
+
+function fileTreeRow(
+  context: FileTreePageContext,
+  row: WorkspaceTreeListRow,
+): WebNode {
+  const { commandAlias, displayPath, extOption, expandedPaths, revealPath } =
+    context;
+
+  return {
+    type: 'element',
+    tag: 'treeItem',
+    props: {
+      id: fileTreeItemId(row.relativePosix),
+      ui: 'file-tree-item',
+      ...(!row.isDirectory ? { className: 'web-file-tree-item-leaf' } : {}),
+      filterText: `${row.name}\n${row.relativePosix}${row.git ? `\n${row.git.label}\n${row.git.kind}\n${row.git.scope}` : ''}`,
+      filterName: row.name,
+      filterPath: row.relativePosix,
+      defaultExpanded:
+        row.isDirectory &&
+        (expandedPaths.has(row.relativePosix) ||
+          revealPath?.startsWith(`${row.relativePosix}/`) === true),
+    },
+    children: [
+      fileTreeSummaryLine({
+        row,
+        commandAlias,
+        displayPath,
+        extOption,
+        revealPath,
+      }),
+      ...(row.isDirectory
+        ? [
+            buildInlineCreateFileForm({
+              row,
+              commandAlias,
+              displayPath,
+              extOption,
+              expandedPaths,
+            }),
+            buildInlineCreateFolderForm({
+              row,
+              commandAlias,
+              displayPath,
+              extOption,
+              expandedPaths,
+            }),
+          ]
+        : []),
+      buildInlineRenameForm({
+        row,
         commandAlias,
         displayPath,
         extOption,
         expandedPaths,
-        revealPath,
-        startIndex: i,
-        levelDepth: levelDepth + 1,
-      });
-
-      childNodes = nested.nodes;
-      i = nested.nextIndex;
-    }
-
-    const lazyExpandedPaths = new Set(expandedPaths);
-    lazyExpandedPaths.add(row.relativePosix);
-
-    nodes.push({
-      type: 'element',
-      tag: 'treeItem',
-      props: {
-        id: fileTreeItemId(row.relativePosix),
-        ui: 'file-tree-item',
-        ...(!row.isDirectory ? { className: 'web-file-tree-item-leaf' } : {}),
-        filterText: `${row.name}\n${row.relativePosix}${row.git ? `\n${row.git.label}\n${row.git.kind}\n${row.git.scope}` : ''}`,
-        filterName: row.name,
-        filterPath: row.relativePosix,
-        defaultExpanded: expandedPaths.has(row.relativePosix),
-        lazyLoaded: row.loaded,
-        ...(row.isDirectory && row.hasChildren && !row.loaded
-          ? {
-              lazyLoadAction: treeRefreshAction({
-                commandAlias,
-                rest: displayPath === '.' ? [] : [displayPath],
-                extOption,
-                expandedPaths: lazyExpandedPaths,
-                revealPath: null,
-              }),
-              lazyLoadingLabel: 'Loading folder…',
-            }
-          : {}),
-      },
-      children: [
-        fileTreeSummaryLine({
-          row,
-          commandAlias,
-          displayPath,
-          extOption,
-          revealPath,
-        }),
-        ...(row.isDirectory
-          ? [
-              buildInlineCreateFileForm({
-                row,
-                commandAlias,
-                displayPath,
-                extOption,
-                expandedPaths,
-              }),
-              buildInlineCreateFolderForm({
-                row,
-                commandAlias,
-                displayPath,
-                extOption,
-                expandedPaths,
-              }),
-            ]
-          : []),
-        buildInlineRenameForm({
-          row,
-          commandAlias,
-          displayPath,
-          extOption,
-          expandedPaths,
-        }),
-        buildInlineDeleteForm({
-          row,
-          commandAlias,
-          displayPath,
-          extOption,
-          expandedPaths,
-        }),
-        ...(childNodes.length > 0
-          ? [
-              {
-                type: 'element' as const,
-                tag: 'stack' as const,
-                props: {
-                  gap: 'xs' as const,
-                  className: 'web-file-tree-children',
-                },
-                children: childNodes,
+      }),
+      buildInlineDeleteForm({
+        row,
+        commandAlias,
+        displayPath,
+        extOption,
+        expandedPaths,
+      }),
+      ...(row.isDirectory
+        ? [
+            {
+              type: 'element' as const,
+              tag: 'stack' as const,
+              props: {
+                gap: 'xs' as const,
+                className: 'web-file-tree-children',
               },
-            ]
-          : []),
-      ],
-    });
-  }
-
-  return { nodes, nextIndex: i };
+              children: [
+                directoryFragment({
+                  context,
+                  dir: row.relativePosix,
+                  after: null,
+                }),
+              ],
+            },
+          ]
+        : []),
+    ],
+  };
 }
 
-type RenderFileTreeBrowserWebProps = {
-  commandAlias: string;
+const FILE_TREE_PAGE_MAX_ROWS = 32;
+
+// Leave space for the surrounding widget, and the small continuation node.
+const FILE_TREE_PAGE_MAX_BYTES = Math.min(
+  128 * 1024,
+  WEB_FRAGMENT_MAX_BYTES - 1024,
+);
+
+function fileTreePage({
+  context,
+  dir,
+  after,
+  rows,
+}: FileTreePageRequest & { rows: WorkspaceTreeListRow[] }): WebNode[] {
+  const nodes: WebNode[] = [];
+  let bytes = 0;
+  let last = after;
+
+  for (const row of rows) {
+    if (
+      after &&
+      compareWorkspaceTreeRows({
+        a: row,
+        b: after,
+        revealPath: context.revealPath,
+      }) <= 0
+    ) {
+      continue;
+    }
+
+    if (nodes.length === FILE_TREE_PAGE_MAX_ROWS && last) {
+      nodes.push(directoryFragment({ context, dir, after: last }));
+      break;
+    }
+
+    const node = fileTreeRow(context, row);
+    const size = Buffer.byteLength(JSON.stringify(node)) + 1;
+
+    if (bytes + size > FILE_TREE_PAGE_MAX_BYTES && nodes.length > 0 && last) {
+      nodes.push(directoryFragment({ context, dir, after: last }));
+      break;
+    }
+
+    if (size > FILE_TREE_PAGE_MAX_BYTES) {
+      nodes.push(textNode(`Cannot display this entry: ${row.name}`));
+      nodes.push(directoryFragment({ context, dir, after: row }));
+      break;
+    }
+
+    nodes.push(node);
+    bytes += size;
+    last = row;
+  }
+
+  return nodes.length ? nodes : [textNode('(empty directory)')];
+}
+
+type RenderFileTreeBrowserWebProps = Omit<
+  FileTreePageContext,
+  'displayPath'
+> & {
   list: ListWorkspaceDirectoryResult;
-  extOption: string | null;
-  expandedPaths: Set<string>;
-  revealPath: string | null;
 };
 
 export function renderFileTreeBrowserWeb(
@@ -1112,30 +1157,16 @@ export function renderFileTreeBrowserWeb(
     ],
   };
 
-  const rowsDepth = rowsWithDepth(rows);
+  const { list: _list, ...pageProps } = props;
 
-  const treeBodyChildren: WebNode[] =
-    rows.length === 0
-      ? [
-          {
-            type: 'element',
-            tag: 'text',
-            props: {
-              className: 'web-file-tree-glyph-line',
-            },
-            children: [textNode('(empty directory)')],
-          },
-        ]
-      : buildFileTreeItemsFromRows({
-          rows: rowsDepth,
-          commandAlias: props.commandAlias,
-          displayPath,
-          extOption: props.extOption,
-          expandedPaths: props.expandedPaths,
-          revealPath: props.revealPath,
-          startIndex: 0,
-          levelDepth: 0,
-        }).nodes;
+  const treeBodyChildren = fileTreePage({
+    context: { ...pageProps, displayPath },
+    dir: displayPath,
+    after: null,
+    rows: props.inlineRows
+      ? rows.filter((row) => parentDir(row.relativePosix) === displayPath)
+      : rows,
+  });
 
   const treeBlock: WebNode = {
     type: 'element',
@@ -1151,8 +1182,7 @@ export function renderFileTreeBrowserWeb(
           gap: 'xs',
           ui: 'file-workspace-tree',
           filterable: true,
-          filterIndexKey: `file-tree:${displayPath}:ext=${props.extOption ?? ''}:rows=${rows.length}`,
-          filterPlaceholder: 'Filter files',
+          filterPlaceholder: 'Filter loaded files',
         },
         children: treeBodyChildren,
       },
@@ -1189,7 +1219,12 @@ export function renderFileTreeBrowserWeb(
   return {
     kind: 'ui',
     version: 1,
-    meta: { command: props.commandAlias, subcommand: 'tree' },
+    meta: {
+      command: props.commandAlias,
+      subcommand: 'tree',
+      arguments: { rest: displayPath === '.' ? [] : [displayPath] },
+      options: openTreeOptions,
+    },
     widgetHelp: {
       title: 'File manager',
       body: [

@@ -1,11 +1,11 @@
 {
   "name": "appweaver-file-plugin",
-  "version": "4.6.1",
+  "version": "4.7.0",
   "appweaver": {
     "title": "File manager",
     "icon": "./commands/tree/renderers/tree.svg",
     "website": "https://github.com/getappweaver/file",
-    "coreApiVersion": "^15.4.2",
+    "coreApiVersion": "^15.6.0",
     "capabilities": {
       "provides": [
         {
