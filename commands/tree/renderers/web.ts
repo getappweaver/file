@@ -58,25 +58,6 @@ function treeRefreshAction(props: TreeRefreshActionProps): WebAction {
     arguments: arguments_,
     options,
     recordInTimeline: false,
-    refresh: {
-      command: props.commandAlias,
-      subcommand: 'tree',
-      arguments: arguments_,
-      options,
-    },
-  };
-}
-
-function revealInlineFormAction(
-  targetId: string,
-  expandTreeItemId: string | null,
-): WebAction {
-  return {
-    type: 'reveal',
-    targetId,
-    ...(expandTreeItemId !== null
-      ? { expandTreeItemIds: [expandTreeItemId] }
-      : {}),
   };
 }
 
@@ -309,11 +290,17 @@ function fileTreeItemId(relativePosix: string): string {
   return `file-tree-item-${relativePosix.replace(/[^a-zA-Z0-9_-]+/g, '_')}`;
 }
 
-function fileTreeRevealId(
-  kind: 'create-file' | 'create-folder' | 'delete' | 'rename',
-  relativePosix: string,
-): string {
-  return `file-tree-${kind}-${relativePosix.replace(/[^a-zA-Z0-9_-]+/g, '_')}`;
+const FILE_TREE_FORM_KINDS = [
+  'create-file',
+  'create-folder',
+  'rename',
+  'delete',
+] as const;
+
+type FileTreeFormKind = (typeof FILE_TREE_FORM_KINDS)[number];
+
+function fileTreeRevealId(kind: FileTreeFormKind): string {
+  return `file-tree-form-${kind}`;
 }
 
 function fileTreeStoryTargetId(
@@ -365,254 +352,83 @@ function treeMutationOptions(props: {
   return options;
 }
 
-function buildInlineCreateForm(props: {
-  relativePosix: string;
-  commandAlias: string;
-  displayPath: string;
-  extOption: string | null;
+function fileTreeFormAction(props: {
+  kind: FileTreeFormKind;
+  path: string;
+  name: string | null;
   expandedPaths: Set<string>;
-  kind: 'file' | 'folder';
-}): WebNode {
-  const revealId = fileTreeRevealId(
-    props.kind === 'folder' ? 'create-folder' : 'create-file',
-    props.relativePosix,
+}): WebAction {
+  const { kind, path, name, expandedPaths } = props;
+  const create = kind === 'create-file' || kind === 'create-folder';
+
+  const expanded = encodedExpandedPaths(
+    expandedPathsForReveal({
+      current: expandedPaths,
+      revealPath: create ? path : parentDir(path),
+    }),
   );
 
-  const label = props.kind === 'folder' ? 'folder' : 'file';
+  return {
+    type: 'reveal',
+    targetId: fileTreeRevealId(kind),
+    form: {
+      arguments: create ? { dir: path } : { path },
+      options: expanded === null ? {} : { expanded },
+      values: kind === 'rename' && name !== null ? { name } : {},
+      label: create
+        ? `Create ${kind === 'create-folder' ? 'folder' : 'file'} in ${path}/`
+        : kind === 'rename'
+          ? `Rename ${path}`
+          : `Delete ${path}?`,
+    },
+  };
+}
+
+function buildFileTreeForm(props: {
+  kind: FileTreeFormKind;
+  commandAlias: string;
+  options: Record<string, string>;
+}): WebNode {
+  const { kind, commandAlias, options } = props;
+  const revealId = fileTreeRevealId(kind);
+  const deleting = kind === 'delete';
+  const subcommand = kind === 'rename' || deleting ? kind : 'create';
 
   return {
     type: 'element',
     tag: 'form',
     props: {
-      className: 'web-form web-form--stacked web-file-tree-inline-form',
+      className: `web-form web-form--stacked web-file-tree-inline-form${deleting ? ' web-file-tree-delete-form' : ''}`,
       revealId,
       hiddenUntilRevealed: true,
+      requiresRevealFormInput: true,
       action: {
         type: 'command',
-        command: props.commandAlias,
-        subcommand: 'create',
-        arguments: { dir: props.relativePosix },
+        command: commandAlias,
+        subcommand,
+        arguments: {},
         options: {
-          ...treeMutationOptions({
-            displayPath: props.displayPath,
-            extOption: props.extOption,
-            expandedPaths: expandedPathsForReveal({
-              current: props.expandedPaths,
-              revealPath: props.relativePosix,
-            }),
-          }),
-          ...(props.kind === 'folder' ? { folder: true } : {}),
+          ...options,
+          ...(kind === 'create-folder' ? { folder: true } : {}),
         },
         recordInTimeline: false,
       },
     },
     children: [
-      {
-        type: 'element',
-        tag: 'text',
-        props: { tone: 'muted', size: 'sm' },
-        children: [textNode(`Create ${label} in ${props.relativePosix}/`)],
-      },
-      {
-        type: 'element',
-        tag: 'textField',
-        props: {
-          formFieldName: 'name',
-          inputPlaceholder:
-            props.kind === 'folder' ? 'folder-name' : 'filename.ext',
-          autoFocus: true,
-        },
-      },
-      {
-        type: 'element',
-        tag: 'row',
-        props: { className: 'web-form__actions', gap: 'sm' },
-        children: [
-          {
-            type: 'element',
-            tag: 'button',
-            props: { label: 'Create', htmlType: 'submit' },
-          },
-          {
-            type: 'element',
-            tag: 'button',
-            props: {
-              label: 'Close',
-              className: 'web-button',
-              action: hideInlineFormAction(revealId),
+      ...(deleting
+        ? []
+        : [
+            {
+              type: 'element' as const,
+              tag: 'textField' as const,
+              props: {
+                formFieldName: 'name',
+                inputPlaceholder:
+                  kind === 'create-folder' ? 'folder-name' : 'filename.ext',
+                autoFocus: true as const,
+              },
             },
-          },
-        ],
-      },
-    ],
-  };
-}
-
-function buildInlineCreateFileForm(props: {
-  row: WorkspaceTreeListRow;
-  commandAlias: string;
-  displayPath: string;
-  extOption: string | null;
-  expandedPaths: Set<string>;
-}): WebNode {
-  return buildInlineCreateForm({
-    relativePosix: props.row.relativePosix,
-    commandAlias: props.commandAlias,
-    displayPath: props.displayPath,
-    extOption: props.extOption,
-    expandedPaths: props.expandedPaths,
-    kind: 'file',
-  });
-}
-
-function buildInlineCreateFolderForm(props: {
-  row: WorkspaceTreeListRow;
-  commandAlias: string;
-  displayPath: string;
-  extOption: string | null;
-  expandedPaths: Set<string>;
-}): WebNode {
-  return buildInlineCreateForm({
-    relativePosix: props.row.relativePosix,
-    commandAlias: props.commandAlias,
-    displayPath: props.displayPath,
-    extOption: props.extOption,
-    expandedPaths: props.expandedPaths,
-    kind: 'folder',
-  });
-}
-
-function buildRootCreateForm(props: {
-  commandAlias: string;
-  displayPath: string;
-  extOption: string | null;
-  expandedPaths: Set<string>;
-  kind: 'file' | 'folder';
-}): WebNode {
-  return buildInlineCreateForm({
-    relativePosix: props.displayPath,
-    commandAlias: props.commandAlias,
-    displayPath: props.displayPath,
-    extOption: props.extOption,
-    expandedPaths: props.expandedPaths,
-    kind: props.kind,
-  });
-}
-
-function buildInlineRenameForm(props: {
-  row: WorkspaceTreeListRow;
-  commandAlias: string;
-  displayPath: string;
-  extOption: string | null;
-  expandedPaths: Set<string>;
-}): WebNode {
-  const revealId = fileTreeRevealId('rename', props.row.relativePosix);
-
-  return {
-    type: 'element',
-    tag: 'form',
-    props: {
-      className: 'web-form web-form--stacked web-file-tree-inline-form',
-      revealId,
-      hiddenUntilRevealed: true,
-      action: {
-        type: 'command',
-        command: props.commandAlias,
-        subcommand: 'rename',
-        arguments: { path: props.row.relativePosix },
-        options: treeMutationOptions({
-          displayPath: props.displayPath,
-          extOption: props.extOption,
-          expandedPaths: expandedPathsForReveal({
-            current: props.expandedPaths,
-            revealPath: parentDir(props.row.relativePosix),
-          }),
-        }),
-        recordInTimeline: false,
-      },
-    },
-    children: [
-      {
-        type: 'element',
-        tag: 'text',
-        props: { tone: 'muted', size: 'sm' },
-        children: [textNode(`Rename ${props.row.relativePosix}`)],
-      },
-      {
-        type: 'element',
-        tag: 'textField',
-        props: {
-          formFieldName: 'name',
-          inputPlaceholder: props.row.name,
-          value: props.row.name,
-          autoFocus: true,
-        },
-      },
-      {
-        type: 'element',
-        tag: 'row',
-        props: { className: 'web-form__actions', gap: 'sm' },
-        children: [
-          {
-            type: 'element',
-            tag: 'button',
-            props: { label: 'Rename', htmlType: 'submit' },
-          },
-          {
-            type: 'element',
-            tag: 'button',
-            props: {
-              label: 'Close',
-              className: 'web-button',
-              action: hideInlineFormAction(revealId),
-            },
-          },
-        ],
-      },
-    ],
-  };
-}
-
-function buildInlineDeleteForm(props: {
-  row: WorkspaceTreeListRow;
-  commandAlias: string;
-  displayPath: string;
-  extOption: string | null;
-  expandedPaths: Set<string>;
-}): WebNode {
-  const revealId = fileTreeRevealId('delete', props.row.relativePosix);
-
-  return {
-    type: 'element',
-    tag: 'form',
-    props: {
-      className:
-        'web-form web-form--stacked web-file-tree-inline-form web-file-tree-delete-form',
-      revealId,
-      hiddenUntilRevealed: true,
-      action: {
-        type: 'command',
-        command: props.commandAlias,
-        subcommand: 'delete',
-        arguments: { path: props.row.relativePosix },
-        options: treeMutationOptions({
-          displayPath: props.displayPath,
-          extOption: props.extOption,
-          expandedPaths: expandedPathsForReveal({
-            current: props.expandedPaths,
-            revealPath: parentDir(props.row.relativePosix),
-          }),
-        }),
-        recordInTimeline: false,
-      },
-    },
-    children: [
-      {
-        type: 'element',
-        tag: 'text',
-        props: { tone: 'danger', size: 'sm' },
-        children: [textNode(`Delete ${props.row.relativePosix}?`)],
-      },
+          ]),
       {
         type: 'element',
         tag: 'row',
@@ -622,9 +438,13 @@ function buildInlineDeleteForm(props: {
             type: 'element',
             tag: 'button',
             props: {
-              label: 'Delete',
+              label: deleting
+                ? 'Delete'
+                : kind === 'rename'
+                  ? 'Rename'
+                  : 'Create',
               htmlType: 'submit',
-              className: 'web-file-tree-delete-submit',
+              ...(deleting ? { className: 'web-file-tree-delete-submit' } : {}),
             },
           },
           {
@@ -647,8 +467,17 @@ function fileTreeRowActionsMenu(props: {
   commandAlias: string;
   displayPath: string;
   extOption: string | null;
+  expandedPaths: Set<string>;
 }): WebNode {
-  const { row, commandAlias, displayPath, extOption } = props;
+  const { row, commandAlias, displayPath, extOption, expandedPaths } = props;
+
+  const formAction = (kind: FileTreeFormKind) =>
+    fileTreeFormAction({
+      kind,
+      path: row.relativePosix,
+      name: row.name,
+      expandedPaths,
+    });
 
   return {
     type: 'element',
@@ -667,10 +496,7 @@ function fileTreeRowActionsMenu(props: {
               tag: 'menuItem' as const,
               props: {
                 label: 'Create file here…',
-                action: revealInlineFormAction(
-                  fileTreeRevealId('create-file', row.relativePosix),
-                  fileTreeItemId(row.relativePosix),
-                ),
+                action: formAction('create-file'),
               },
             },
             {
@@ -678,10 +504,7 @@ function fileTreeRowActionsMenu(props: {
               tag: 'menuItem' as const,
               props: {
                 label: 'Create folder here…',
-                action: revealInlineFormAction(
-                  fileTreeRevealId('create-folder', row.relativePosix),
-                  fileTreeItemId(row.relativePosix),
-                ),
+                action: formAction('create-folder'),
               },
             },
           ]
@@ -691,10 +514,7 @@ function fileTreeRowActionsMenu(props: {
         tag: 'menuItem',
         props: {
           label: 'Rename…',
-          action: revealInlineFormAction(
-            fileTreeRevealId('rename', row.relativePosix),
-            fileTreeItemId(row.relativePosix),
-          ),
+          action: formAction('rename'),
         },
       },
       ...(row.isDirectory
@@ -765,10 +585,7 @@ function fileTreeRowActionsMenu(props: {
         props: {
           label: 'Delete…',
           className: 'web-file-tree-delete-menu-item',
-          action: revealInlineFormAction(
-            fileTreeRevealId('delete', row.relativePosix),
-            fileTreeItemId(row.relativePosix),
-          ),
+          action: formAction('delete'),
         },
       },
     ],
@@ -780,9 +597,17 @@ function fileTreeSummaryLine(params: {
   commandAlias: string;
   displayPath: string;
   extOption: string | null;
+  expandedPaths: Set<string>;
   revealPath: string | null;
 }): WebNode {
-  const { row, commandAlias, displayPath, extOption, revealPath } = params;
+  const {
+    row,
+    commandAlias,
+    displayPath,
+    extOption,
+    expandedPaths,
+    revealPath,
+  } = params;
 
   const action = row.isDirectory
     ? treeRefreshAction({
@@ -854,7 +679,13 @@ function fileTreeSummaryLine(params: {
             }),
           ]
         : []),
-      fileTreeRowActionsMenu({ row, commandAlias, displayPath, extOption }),
+      fileTreeRowActionsMenu({
+        row,
+        commandAlias,
+        displayPath,
+        extOption,
+        expandedPaths,
+      }),
     ],
   };
 }
@@ -943,39 +774,8 @@ function fileTreeRow(
         commandAlias,
         displayPath,
         extOption,
+        expandedPaths,
         revealPath,
-      }),
-      ...(row.isDirectory
-        ? [
-            buildInlineCreateFileForm({
-              row,
-              commandAlias,
-              displayPath,
-              extOption,
-              expandedPaths,
-            }),
-            buildInlineCreateFolderForm({
-              row,
-              commandAlias,
-              displayPath,
-              extOption,
-              expandedPaths,
-            }),
-          ]
-        : []),
-      buildInlineRenameForm({
-        row,
-        commandAlias,
-        displayPath,
-        extOption,
-        expandedPaths,
-      }),
-      buildInlineDeleteForm({
-        row,
-        commandAlias,
-        displayPath,
-        extOption,
-        expandedPaths,
       }),
       ...(row.isDirectory
         ? [
@@ -1113,16 +913,20 @@ export function renderFileTreeBrowserWeb(
         extOption: props.extOption,
       }),
       newFileButton(
-        revealInlineFormAction(
-          fileTreeRevealId('create-file', displayPath),
-          null,
-        ),
+        fileTreeFormAction({
+          kind: 'create-file',
+          path: displayPath,
+          name: null,
+          expandedPaths: props.expandedPaths,
+        }),
       ),
       newFolderButton(
-        revealInlineFormAction(
-          fileTreeRevealId('create-folder', displayPath),
-          null,
-        ),
+        fileTreeFormAction({
+          kind: 'create-folder',
+          path: displayPath,
+          name: null,
+          expandedPaths: props.expandedPaths,
+        }),
       ),
       searchFormButton(
         searchFormAction({
@@ -1198,20 +1002,17 @@ export function renderFileTreeBrowserWeb(
     },
     children: [
       controlsRow,
-      buildRootCreateForm({
-        commandAlias: props.commandAlias,
-        displayPath,
-        extOption: props.extOption,
-        expandedPaths: props.expandedPaths,
-        kind: 'file',
-      }),
-      buildRootCreateForm({
-        commandAlias: props.commandAlias,
-        displayPath,
-        extOption: props.extOption,
-        expandedPaths: props.expandedPaths,
-        kind: 'folder',
-      }),
+      ...FILE_TREE_FORM_KINDS.map((kind) =>
+        buildFileTreeForm({
+          commandAlias: props.commandAlias,
+          kind,
+          options: treeMutationOptions({
+            displayPath,
+            extOption: props.extOption,
+            expandedPaths: props.expandedPaths,
+          }),
+        }),
+      ),
       treeBlock,
     ],
   };

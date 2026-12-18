@@ -18,3 +18,6 @@ Terminal web-presentation leaf delegated by plugins/file/commands/tree to isolat
 - Live branches and continuations use generic fragment slots. Only the initial
   page is included in the widget result. Demo stories keep their small fixture
   trees inline so they can run without the fragment API.
+- Rename, Delete, Create file, and Create folder each have one form in the
+  widget. Root buttons and row menus pass the selected path and tree context
+  through [parameterized reveal actions](../../../../../docs/WEB_RENDERER.md#parameterized-reveal-forms).

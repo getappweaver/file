@@ -27,14 +27,6 @@ function treeAction({
     },
     options,
     recordInTimeline: false,
-    refresh: {
-      command: commandAlias,
-      subcommand: 'tree',
-      arguments: {
-        rest: path === '.' ? [] : [path],
-      },
-      options,
-    },
   };
 }
 
