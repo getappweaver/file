@@ -2,8 +2,7 @@ import type { WebAction, WebNode, WebNodeRoot } from '@src/web/ui-schema';
 import { stack, textBlock, textNode } from '@src/web/widgets';
 
 import {
-  openTimelineAction,
-  openTimelineButton,
+  openSurfaceMenuButton,
   renderFileBreadcrumb,
 } from '../../shared/web-breadcrumb';
 
@@ -174,14 +173,13 @@ export function renderFileSearchWeb(props: {
           className: 'web-file-search-breadcrumb',
           extOption: r.extOption,
         }),
-        openTimelineButton(
-          openTimelineAction({
-            commandAlias: props.commandAlias,
-            subcommand: 'search',
-            arguments_: { keyword: r.keyword },
-            options: searchOptions,
-          }),
-        ),
+        openSurfaceMenuButton({
+          commandAlias: props.commandAlias,
+          subcommand: 'search',
+          arguments_: { keyword: r.keyword },
+          options: searchOptions,
+          modalTitle: `Search: ${r.keyword}`,
+        }),
       ],
     },
     textBlock(

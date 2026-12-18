@@ -4,8 +4,8 @@ import type { WebAction, WebNode, WebNodeRoot } from '@src/web/ui-schema';
 import { stack, textNode } from '@src/web/widgets';
 
 import {
+  openSurfaceMenuButton,
   openTimelineAction,
-  openTimelineButton,
   renderFileBreadcrumb,
 } from '../../shared/web-breadcrumb';
 
@@ -1146,14 +1146,14 @@ export function renderFileTreeBrowserWeb(
         }),
         `file-tree-history-${displayPath}`,
       ),
-      openTimelineButton(
-        openTimelineAction({
-          commandAlias: props.commandAlias,
-          subcommand: 'tree',
-          arguments_: { rest: displayPath === '.' ? [] : [displayPath] },
-          options: openTreeOptions,
-        }),
-      ),
+      openSurfaceMenuButton({
+        commandAlias: props.commandAlias,
+        subcommand: 'tree',
+        arguments_: { rest: displayPath === '.' ? [] : [displayPath] },
+        options: openTreeOptions,
+        modalTitle:
+          displayPath === '.' ? 'Workspace tree' : `Tree: ${displayPath}`,
+      }),
     ],
   };
 

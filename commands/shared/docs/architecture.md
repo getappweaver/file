@@ -8,7 +8,7 @@ filtering, transfer, and navigation behavior.
 - `nostr-file.ts` — Blossom authentication, upload/download, encrypted payload
   transfer, and Nostr file-address construction.
 - `web-breadcrumb.ts` — Workspace file-path breadcrumbs, per-segment tree actions,
-  timeline-opening helpers, and shared styles.
+  surface-switching menu helpers (modal, timeline, desktop dock), and shared styles.
 - `workspace-root.ts` — Active workspace resolution and path/repository containment
   checks before filesystem, Git, or transfer operations.
 

@@ -205,20 +205,148 @@ export function openTimelineAction({
   };
 }
 
-export function openTimelineButton(action: WebAction): WebNode {
+type OpenModalActionProps = {
+  commandAlias: string;
+  subcommand: string;
+  arguments_: Record<string, unknown>;
+  options: Record<string, unknown>;
+  modalTitle: string;
+};
+
+function openModalAction({
+  commandAlias,
+  subcommand,
+  arguments_,
+  options,
+  modalTitle,
+}: OpenModalActionProps): WebAction {
+  return {
+    type: 'command',
+    command: commandAlias,
+    subcommand,
+    arguments: arguments_,
+    options,
+    surface: 'modal',
+    modalTitle,
+    recordInTimeline: false,
+  };
+}
+
+type OpenDockActionProps = {
+  commandAlias: string;
+  subcommand: string;
+  arguments_: Record<string, unknown>;
+  options: Record<string, unknown>;
+};
+
+function openDockAction({
+  commandAlias,
+  subcommand,
+  arguments_,
+  options,
+}: OpenDockActionProps): WebAction {
+  return {
+    type: 'command',
+    command: commandAlias,
+    subcommand,
+    arguments: arguments_,
+    options,
+    surface: 'dock',
+    dockWidget: {
+      command: commandAlias,
+      subcommand: 'tree',
+    },
+    recordInTimeline: false,
+  };
+}
+
+export type OpenSurfaceMenuButtonProps = {
+  commandAlias: string;
+  subcommand: string;
+  arguments_: Record<string, unknown>;
+  options: Record<string, unknown>;
+  modalTitle: string;
+};
+
+export function openSurfaceMenuButton({
+  commandAlias,
+  subcommand,
+  arguments_,
+  options,
+  modalTitle,
+}: OpenSurfaceMenuButtonProps): WebNode {
   return {
     type: 'element',
-    tag: 'button',
+    tag: 'overflowMenu',
     props: {
-      label: 'Open in timeline',
-      action,
-      stopPropagation: true,
+      label: 'Open in…',
+      ariaLabel: 'Open view in another surface',
+      title: 'Open in…',
+      ui: 'file-open-surface-menu',
       className: 'web-file-open-timeline-button',
     },
+    children: [
+      {
+        type: 'element',
+        tag: 'menuItem',
+        props: {
+          label: 'Open in modal',
+          visibleOnSurfaces: ['timeline', 'dock'],
+          action: openModalAction({
+            commandAlias,
+            subcommand,
+            arguments_,
+            options,
+            modalTitle,
+          }),
+        },
+      },
+      {
+        type: 'element',
+        tag: 'menuItem',
+        props: {
+          label: 'Open in timeline',
+          visibleOnSurfaces: ['modal', 'dock'],
+          action: openTimelineAction({
+            commandAlias,
+            subcommand,
+            arguments_,
+            options,
+          }),
+        },
+      },
+      {
+        type: 'element',
+        tag: 'menuItem',
+        props: {
+          label: 'Open in dock',
+          visibleOnSurfaces: ['modal', 'timeline'],
+          action: openDockAction({
+            commandAlias,
+            subcommand,
+            arguments_,
+            options,
+          }),
+        },
+      },
+    ],
   };
 }
 
 export const fileOpenTimelineButtonCss = `
+.web-overflow-menu[data-ui='file-open-surface-menu'] {
+  align-self: center;
+}
+
+.web-overflow-menu[data-ui='file-open-surface-menu'] > .web-overflow-trigger.web-button.web-file-open-timeline-button {
+  opacity: 1;
+  margin-right: 0;
+}
+
+.web-overflow-menu[data-ui='file-open-surface-menu'] > .web-overflow-panel:not(.is-flip-right) {
+  margin-right: 0;
+}
+
 .web-button.web-file-open-timeline-button {
   display: inline-flex;
   align-items: center;
@@ -259,9 +387,5 @@ export const fileOpenTimelineButtonCss = `
   background: color-mix(in srgb, var(--color-accent, #8ecae6) 72%, #000) !important;
   box-shadow: 1px 1px 0 var(--color-panel-shadow, rgba(0, 0, 0, 0.7));
   transform: translate(2px, 2px);
-}
-
-:host(.web-ui-shadow-host--timeline) .web-button.web-file-open-timeline-button {
-  display: none;
 }
 `.trim();

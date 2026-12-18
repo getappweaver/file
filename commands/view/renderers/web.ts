@@ -17,8 +17,7 @@ import type { WebAction, WebNode, WebNodeRoot } from '@src/web/ui-schema';
 import { row, stack, textBlock } from '@src/web/widgets';
 
 import {
-  openTimelineAction,
-  openTimelineButton,
+  openSurfaceMenuButton,
   renderFileBreadcrumb,
 } from '../../shared/web-breadcrumb';
 
@@ -448,6 +447,11 @@ export function renderFileViewWeb(props: RenderFileViewWebProps): WebNodeRoot {
     ...(r.binary ? [textBlock('binary', 'warning')] : []),
   ];
 
+  const viewOptions: Record<string, unknown> = {
+    ...(props.previousDir === null ? {} : { previousDir: props.previousDir }),
+    ...(props.highlightLine === null ? {} : { line: props.highlightLine }),
+  };
+
   const rows = [
     {
       type: 'element' as const,
@@ -465,17 +469,13 @@ export function renderFileViewWeb(props: RenderFileViewWebProps): WebNodeRoot {
           className: 'web-file-view-breadcrumb',
           extOption: null,
         }),
-        openTimelineButton(
-          openTimelineAction({
-            commandAlias: props.commandAlias,
-            subcommand: 'view',
-            arguments_: { path: r.relativePath },
-            options:
-              props.previousDir === null
-                ? {}
-                : { previousDir: props.previousDir },
-          }),
-        ),
+        openSurfaceMenuButton({
+          commandAlias: props.commandAlias,
+          subcommand: 'view',
+          arguments_: { path: r.relativePath },
+          options: viewOptions,
+          modalTitle: r.relativePath,
+        }),
       ],
     },
     row(metaParts, 'sm'),
@@ -599,11 +599,6 @@ export function renderFileViewWeb(props: RenderFileViewWebProps): WebNodeRoot {
       ];
 
   const rootTree = stack(rows, 'sm');
-
-  const viewOptions: Record<string, unknown> = {
-    ...(props.previousDir === null ? {} : { previousDir: props.previousDir }),
-    ...(props.highlightLine === null ? {} : { line: props.highlightLine }),
-  };
 
   const viewMeta = {
     command: props.commandAlias,

@@ -7,8 +7,7 @@ import type {
 import { row, stack, textBlock } from '@src/web/widgets';
 
 import {
-  openTimelineAction,
-  openTimelineButton,
+  openSurfaceMenuButton,
   renderFileBreadcrumb,
 } from '../../shared/web-breadcrumb';
 
@@ -194,17 +193,16 @@ export function renderFileDiffWeb(props: RenderFileDiffWebProps): WebNodeRoot {
           className: 'web-file-diff-breadcrumb',
           extOption: null,
         }),
-        openTimelineButton(
-          openTimelineAction({
-            commandAlias: props.commandAlias,
-            subcommand: 'diff',
-            arguments_: { path: r.relativePath },
-            options:
-              props.previousDir === null
-                ? {}
-                : { previousDir: props.previousDir },
-          }),
-        ),
+        openSurfaceMenuButton({
+          commandAlias: props.commandAlias,
+          subcommand: 'diff',
+          arguments_: { path: r.relativePath },
+          options:
+            props.previousDir === null
+              ? {}
+              : { previousDir: props.previousDir },
+          modalTitle: `Diff: ${r.relativePath}`,
+        }),
       ],
     },
   ];

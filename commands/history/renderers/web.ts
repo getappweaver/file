@@ -3,6 +3,8 @@ import { stack, textBlock, textNode } from '@src/web/widgets';
 
 import {
   fileBreadcrumbCss,
+  fileOpenTimelineButtonCss,
+  openSurfaceMenuButton,
   renderFileBreadcrumb,
 } from '../../shared/web-breadcrumb';
 
@@ -69,6 +71,8 @@ ${fileBreadcrumbCss}
 .web-file-history-metrics .diff-card__stat--del {
   color: var(--color-danger, #ff7b72);
 }
+
+${fileOpenTimelineButtonCss}
 `.trim(),
 } as const;
 
@@ -208,6 +212,17 @@ export function renderFileHistoryWeb(props: {
           path: result.relativePath,
           className: 'web-file-history-breadcrumb',
           extOption: null,
+        }),
+        openSurfaceMenuButton({
+          commandAlias: props.commandAlias,
+          subcommand: 'history',
+          arguments_:
+            result.relativePath === '.' ? {} : { path: result.relativePath },
+          options: {},
+          modalTitle:
+            result.relativePath === '.'
+              ? 'History'
+              : `History: ${result.relativePath}`,
         }),
       ],
     },

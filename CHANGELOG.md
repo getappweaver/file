@@ -4,9 +4,13 @@ All notable changes for each version are listed under the corresponding `v*.*.*`
 Tags and this file are updated by the post-commit hook when you commit with `--patch`, `--minor`, or `--major` (see CONTRIBUTING.md).
 You can also run `bun run release:changelog` to rewrite this file from tags.
 
+## [v4.8.0] - 2026-12-18
+
+- feat: open file views in modal timeline or dock (b0473d1)
+
 ## [v4.7.0] - 2026-12-09
 
-- feat: load File Tree pages using widget fragments (bfcf973)
+- feat: load File Tree pages using widget fragments (a5201b6)
 
 ## [v4.6.1] - 2026-12-08
 

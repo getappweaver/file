@@ -9,7 +9,7 @@ Owns view's preview styles and WebNodeRoot generation, separate from handler val
 ## Source map
 
 - `stylesheet.ts` — Defines and exports filePluginViewStylesheet WebStyleSheet with CSS for read-only and editable code views, line numbers, GFM markdown table blocks, and injected breadcrumb/timeline styles.
-- `web.ts` — Exports renderFileViewWeb to build the file view WebNodeRoot with breadcrumb, timeline button, highlighted code lines (and segmented GFM markdown tables with per-row source line numbers) with clipboard/scroll handling, toggleable editableText, refreshable root metadata, and edit/diff toolbar actions.
+- `web.ts` — Exports renderFileViewWeb to build the file view WebNodeRoot with breadcrumb, surface-switching menu button, highlighted code lines (and segmented GFM markdown tables with per-row source line numbers) with clipboard/scroll handling, toggleable editableText, refreshable root metadata, and edit/diff toolbar actions.
 
 ## Integration details
 
