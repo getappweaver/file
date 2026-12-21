@@ -74,6 +74,8 @@ This file view is rendered by the File plugin markdown/code reader.`,
   truncated: false,
   binary: false,
   byteLength: 318,
+  imageMimeType: null,
+  imageDataUrl: null,
 } satisfies FileViewOk;
 
 const demoEditedMarkdownView = {
@@ -91,6 +93,8 @@ File edits can be reviewed from the same workflow before committing.`,
   truncated: false,
   binary: false,
   byteLength: 389,
+  imageMimeType: null,
+  imageDataUrl: null,
 } satisfies FileViewOk;
 
 const demoMarkdownDiff = {
@@ -302,6 +306,7 @@ function buildTreeOutput(params: {
       extOption: null,
       expandedPaths: new Set(['docs']),
       revealPath: null,
+      includeIgnored: false,
       inlineRows: params.list.type === 'ok' ? params.list.rows : null,
       readDirectory: null,
     }),

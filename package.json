@@ -1,11 +1,11 @@
 {
   "name": "appweaver-file-plugin",
-  "version": "4.8.1",
+  "version": "4.9.0",
   "appweaver": {
     "title": "File manager",
     "icon": "./commands/tree/renderers/tree.svg",
     "website": "https://github.com/getappweaver/file",
-    "coreApiVersion": "^15.13.0",
+    "coreApiVersion": "^15.23.0",
     "capabilities": {
       "provides": [
         {
@@ -14,6 +14,10 @@
         },
         {
           "name": "workspace-file-view",
+          "version": 1
+        },
+        {
+          "name": "workspace-file-upload",
           "version": 1
         },
         {

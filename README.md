@@ -13,7 +13,7 @@ Workspace file and Git tools for AppWeaver, with encrypted transfer.
 - **Commands** — `/file [help]` to see available commands.
 - `/file upload <file_path> <npub_bot_b>` to upload a file to a bot's workspace.
 - `/file download <naddr>` to download a file from a bot's workspace.
-- `/file tree [maxDepth] [targetDir] [--ext ext1,ext2]` to show the file tree of the bot’s workspace (uses `dm-bot.sqlite` workspace target).
+- `/file tree [maxDepth] [targetDir] [--ext ext1,ext2]` to show the file tree of the bot’s workspace (uses `dm-bot.sqlite` workspace target). In the web UI, use row `⋮` menus to **Download** files or **Upload here…** into folders (collisions auto-rename).
 
 ## CLI (`plugins/file/tree`)
 

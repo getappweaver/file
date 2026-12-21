@@ -245,6 +245,24 @@ a.web-file-view-line-number:focus-visible {
   flex: 1;
 }
 
+.web-file-view-image-wrap.web-box {
+  width: 100%;
+  padding: 0.35rem;
+  box-sizing: border-box;
+  background: var(--color-surface-alt, rgba(0, 0, 0, 0.2));
+  display: flex;
+  justify-content: center;
+}
+
+.web-file-view-image {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
 ${fileBreadcrumbCss}
 
 ${fileOpenTimelineButtonCss}

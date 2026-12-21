@@ -17,6 +17,7 @@ import {
   fileSearchProvider,
 } from './search-provider';
 import { fileStories } from './stories';
+import { workspaceFileUploadProvider } from './workspace-file-upload-provider';
 import { workspaceFileViewProvider } from './workspace-file-view-provider';
 
 const pluginDir = import.meta.dir;
@@ -58,6 +59,7 @@ export const FilePlugin: BotPlugin = {
   capabilityProviders: [
     fuzzyFileSearchProvider,
     workspaceFileViewProvider,
+    workspaceFileUploadProvider,
     fileSearchProvider,
     fileResourceViewProvider,
   ],

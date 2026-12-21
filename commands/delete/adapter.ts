@@ -53,5 +53,6 @@ export function adaptDeleteCommand(
         ? params.parsed.options.expanded
         : null,
     revealPath: result.parentDir,
+    includeIgnored: false,
   });
 }

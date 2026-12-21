@@ -20,6 +20,7 @@ type RenderTreeForWebProps = {
   extOption: string | null;
   expandedOption: string | null;
   revealPath: string | null;
+  includeIgnored: boolean;
 };
 
 export function renderTreeForWeb(props: RenderTreeForWebProps): WebNodeRoot {
@@ -42,6 +43,7 @@ export function renderTreeForWeb(props: RenderTreeForWebProps): WebNodeRoot {
     extFilter,
     revealPath: props.revealPath,
     gitDecorations: collectWorkspaceGitStatusDecorations(workspaceRoot),
+    includeIgnored: props.includeIgnored,
   };
 
   return renderFileTreeBrowserWeb({
@@ -50,14 +52,15 @@ export function renderTreeForWeb(props: RenderTreeForWebProps): WebNodeRoot {
     extOption: props.extOption,
     expandedPaths,
     revealPath: props.revealPath,
+    includeIgnored: props.includeIgnored,
     inlineRows: null,
-    readDirectory: (dir, signal) => {
+    readDirectory: ({ dir, signal, includeIgnored }) => {
       if (resolveFileWorkspaceRoot() !== workspaceRoot) {
         throw new Error('Workspace changed; reopen the tree');
       }
 
       return readWorkspaceDirectoryEntries(
-        { ...source, targetDirRelative: dir },
+        { ...source, targetDirRelative: dir, includeIgnored },
         signal,
       );
     },
@@ -77,6 +80,7 @@ export function parseTreeTokensFromParsed(parsed: ParsedCliInvocation): {
   extOption: string | null;
   expandedOption: string | null;
   revealOption: string | null;
+  includeIgnored: boolean;
 } {
   const rawRest = parsed.arguments.rest;
   const restTokens = toStringArray(rawRest);
@@ -97,14 +101,27 @@ export function parseTreeTokensFromParsed(parsed: ParsedCliInvocation): {
       ? revealRaw.trim()
       : null;
 
-  return { restTokens, extOption, expandedOption, revealOption };
+  const includeIgnored = parsed.options.includeIgnored === true;
+
+  return {
+    restTokens,
+    extOption,
+    expandedOption,
+    revealOption,
+    includeIgnored,
+  };
 }
 
 export function adaptTreeCommand(
   params: FileCommandAdapterParams,
 ): string | WebNodeRoot {
-  const { restTokens, extOption, expandedOption, revealOption } =
-    parseTreeTokensFromParsed(params.parsed);
+  const {
+    restTokens,
+    extOption,
+    expandedOption,
+    revealOption,
+    includeIgnored,
+  } = parseTreeTokensFromParsed(params.parsed);
 
   if (params.source === 'web') {
     return renderTreeForWeb({
@@ -113,6 +130,7 @@ export function adaptTreeCommand(
       extOption,
       expandedOption,
       revealPath: revealOption,
+      includeIgnored,
     });
   }
 

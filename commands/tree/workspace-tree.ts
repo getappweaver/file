@@ -364,6 +364,7 @@ type ListWorkspaceDirectoryEntriesProps = {
   extFilter: Set<string> | null;
   revealPath: string | null;
   gitDecorations: Map<string, WorkspaceGitStatusDecoration>;
+  includeIgnored: boolean;
 };
 
 function resolveWebTreeDir(props: ListWorkspaceDirectoryEntriesProps): string {
@@ -394,17 +395,20 @@ function renderDirectoryRows({
   const root = resolve(source.workspaceRoot);
   const displayPath = relative(root, dir).split(sep).join('/') || '.';
   const gitignoreRules: IgnoreRule[] = [];
-  let ancestor = root;
 
-  for (const segment of [
-    '.',
-    ...relative(root, dir).split(sep).filter(Boolean),
-  ]) {
-    ancestor = join(ancestor, segment);
+  if (!source.includeIgnored) {
+    let ancestor = root;
 
-    gitignoreRules.push(
-      ...gitignoreRulesForDir({ dirAbs: ancestor, workspaceRoot: root }),
-    );
+    for (const segment of [
+      '.',
+      ...relative(root, dir).split(sep).filter(Boolean),
+    ]) {
+      ancestor = join(ancestor, segment);
+
+      gitignoreRules.push(
+        ...gitignoreRulesForDir({ dirAbs: ancestor, workspaceRoot: root }),
+      );
+    }
   }
 
   const rows = entries.flatMap((entry): WorkspaceTreeListRow[] => {
@@ -415,12 +419,15 @@ function renderDirectoryRows({
 
     if (
       (!isDirectory && !entry.isFile()) ||
-      shouldIgnore(entry.name) ||
-      isIgnoredByGitignoreRules({
-        fullPath,
-        isDirectory,
-        rules: gitignoreRules,
-      }) ||
+      entry.name === '.git' ||
+      entry.name === '.DS_Store' ||
+      (!source.includeIgnored &&
+        (shouldIgnore(entry.name) ||
+          isIgnoredByGitignoreRules({
+            fullPath,
+            isDirectory,
+            rules: gitignoreRules,
+          }))) ||
       (!isDirectory && source.extFilter !== null && !source.extFilter.has(ext))
     ) {
       return [];

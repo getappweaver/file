@@ -7,7 +7,9 @@ import { deleteDefinition } from './commands/delete/definition';
 import { diffDefinition } from './commands/diff/definition';
 import { downloadDefinition } from './commands/download/definition';
 import { editDefinition } from './commands/edit/definition';
+import { exportDefinition } from './commands/export/definition';
 import { historyDefinition } from './commands/history/definition';
+import { importDefinition } from './commands/import/definition';
 import { initDefinition } from './commands/init/definition';
 import { renameDefinition } from './commands/rename/definition';
 import { restoreDefinition } from './commands/restore/definition';
@@ -55,6 +57,8 @@ export const commandDefinition = (
     searchDefinition(prefix, alias),
     viewDefinition(prefix, alias),
     editDefinition(prefix, alias),
+    exportDefinition(prefix, alias),
+    importDefinition(prefix, alias),
     renameDefinition(prefix, alias),
     restoreDefinition(prefix, alias),
     diffDefinition(prefix, alias),

@@ -9,9 +9,11 @@ import { adaptDeleteCommand } from './commands/delete/adapter';
 import { adaptDiffCommand } from './commands/diff/adapter';
 import { adaptDownloadCommand } from './commands/download/adapter';
 import { adaptEditCommand } from './commands/edit/adapter';
+import { adaptExportCommand } from './commands/export/adapter';
 import { adaptHelpCommand } from './commands/help/adapter';
 import { getFileCommandDefinition } from './commands/help/module';
 import { adaptHistoryCommand } from './commands/history/adapter';
+import { adaptImportCommand } from './commands/import/adapter';
 import { adaptInitCommand } from './commands/init/adapter';
 import { adaptRenameCommand } from './commands/rename/adapter';
 import { adaptRestoreCommand } from './commands/restore/adapter';
@@ -33,6 +35,8 @@ type FileSubcommand =
   | 'search'
   | 'view'
   | 'edit'
+  | 'export'
+  | 'import'
   | 'rename'
   | 'restore'
   | 'diff'
@@ -61,6 +65,8 @@ const subcommandAdapters: Record<FileSubcommand, FileCommandAdapter> = {
   search: adaptSearchCommand,
   view: adaptViewCommand,
   edit: adaptEditCommand,
+  export: adaptExportCommand,
+  import: adaptImportCommand,
   rename: adaptRenameCommand,
   restore: adaptRestoreCommand,
   diff: adaptDiffCommand,
@@ -99,6 +105,8 @@ function isFileSubcommand(value: string): value is FileSubcommand {
     value === 'search' ||
     value === 'view' ||
     value === 'edit' ||
+    value === 'export' ||
+    value === 'import' ||
     value === 'rename' ||
     value === 'restore' ||
     value === 'diff' ||

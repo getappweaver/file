@@ -57,5 +57,6 @@ export function adaptRenameCommand(
         ? params.parsed.options.expanded
         : null,
     revealPath: result.newRelativePath,
+    includeIgnored: false,
   });
 }

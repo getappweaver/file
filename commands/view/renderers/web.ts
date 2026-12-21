@@ -68,6 +68,18 @@ function supportsTts(path: string): boolean {
   return lower.endsWith('.md') || lower.endsWith('.txt');
 }
 
+function formatByteSize(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 type RenderFileViewWebProps = {
   commandAlias: string;
   result: FileViewOk | FileViewErr;
@@ -444,7 +456,12 @@ export function renderFileViewWeb(props: RenderFileViewWebProps): WebNodeRoot {
 
   const metaParts = [
     ...(r.truncated ? [textBlock('truncated', 'warning')] : []),
-    ...(r.binary ? [textBlock('binary', 'warning')] : []),
+    ...(r.binary && r.imageDataUrl === null
+      ? [textBlock('binary', 'warning')]
+      : []),
+    ...(r.binary && r.imageDataUrl !== null
+      ? [textBlock(formatByteSize(r.byteLength), 'muted')]
+      : []),
   ];
 
   const viewOptions: Record<string, unknown> = {
@@ -482,7 +499,65 @@ export function renderFileViewWeb(props: RenderFileViewWebProps): WebNodeRoot {
   ];
 
   if (r.binary) {
-    rows.push(textBlock('Binary file — preview not shown.', 'muted'));
+    if (r.imageDataUrl !== null) {
+      rows.push({
+        type: 'element',
+        tag: 'box',
+        props: {
+          className: 'web-file-view-image-wrap',
+        },
+        children: [
+          {
+            type: 'element',
+            tag: 'image',
+            props: {
+              src: r.imageDataUrl,
+              alt: r.relativePath,
+              className: 'web-file-view-image',
+            },
+          },
+        ],
+      });
+    } else if (r.imageMimeType !== null) {
+      rows.push(
+        textBlock(
+          `Image too large for inline preview (${formatByteSize(r.byteLength)}).`,
+          'muted',
+        ),
+      );
+    } else {
+      rows.push(
+        textBlock(
+          `Binary file — preview not shown (${formatByteSize(r.byteLength)}).`,
+          'muted',
+        ),
+      );
+    }
+
+    rows.push(
+      row(
+        [
+          {
+            type: 'element',
+            tag: 'button',
+            props: {
+              label: 'Download',
+              action: {
+                type: 'clientAction',
+                action: 'web.downloadCommand',
+                payload: {
+                  command: props.commandAlias,
+                  subcommand: 'export',
+                  arguments: { path: r.relativePath },
+                  options: {},
+                },
+              },
+            },
+          },
+        ],
+        'sm',
+      ),
+    );
   } else {
     const lang = hljsLanguageFromPath(r.relativePath);
     const editToggleKey = `file-edit:${r.relativePath}`;

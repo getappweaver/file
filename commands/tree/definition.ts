@@ -40,6 +40,13 @@ export const treeDefinition = (
       kind: 'string',
       required: false,
     },
+    {
+      name: 'includeIgnored',
+      summary: 'Include gitignored and build-ignored files recursively.',
+      flag: '--include-ignored',
+      kind: 'boolean',
+      required: false,
+    },
   ],
   examples: [
     `${prefix}${alias} tree`,

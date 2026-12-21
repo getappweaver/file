@@ -58,5 +58,6 @@ export function adaptCreateCommand(
         ? params.parsed.options.expanded
         : null,
     revealPath: result.relativePath,
+    includeIgnored: false,
   });
 }

@@ -24,6 +24,7 @@ type TreeRefreshActionProps = {
   extOption: string | null;
   expandedPaths: Set<string>;
   revealPath: string | null;
+  includeIgnored: boolean;
 };
 
 function encodedExpandedPaths(expandedPaths: Set<string>): string | null {
@@ -36,7 +37,7 @@ function encodedExpandedPaths(expandedPaths: Set<string>): string | null {
 
 function treeRefreshAction(props: TreeRefreshActionProps): WebAction {
   const arguments_ = { rest: props.rest };
-  const options: Record<string, string> = {};
+  const options: Record<string, unknown> = {};
   const expanded = encodedExpandedPaths(props.expandedPaths);
 
   if (props.extOption !== null) {
@@ -49,6 +50,10 @@ function treeRefreshAction(props: TreeRefreshActionProps): WebAction {
 
   if (props.revealPath !== null) {
     options.reveal = props.revealPath;
+  }
+
+  if (props.includeIgnored) {
+    options.includeIgnored = true;
   }
 
   return {
@@ -83,6 +88,86 @@ function viewFileAction(props: ViewFileActionProps): WebAction {
       previousDir: props.previousDir,
     },
     recordInTimeline: false,
+  };
+}
+
+type DownloadFileActionProps = {
+  commandAlias: string;
+  relativePosix: string;
+};
+
+function downloadFileAction({
+  commandAlias,
+  relativePosix,
+}: DownloadFileActionProps): WebAction {
+  return {
+    type: 'clientAction',
+    action: 'web.downloadCommand',
+    payload: {
+      command: commandAlias,
+      subcommand: 'export',
+      arguments: { path: relativePosix },
+      options: {},
+    },
+  };
+}
+
+type UploadFolderActionProps = {
+  commandAlias: string;
+  targetDir: string;
+  displayPath: string;
+  extOption: string | null;
+  expandedPaths: Set<string>;
+  includeIgnored: boolean;
+};
+
+function uploadFolderAction({
+  commandAlias,
+  targetDir,
+  displayPath,
+  extOption,
+  expandedPaths,
+  includeIgnored,
+}: UploadFolderActionProps): WebAction {
+  const nextExpanded = expandedPathsForReveal({
+    current: expandedPaths,
+    revealPath: `${targetDir}/_`,
+  });
+
+  const refreshOptions: Record<string, unknown> = {};
+  const expanded = encodedExpandedPaths(nextExpanded);
+
+  if (extOption !== null) {
+    refreshOptions.ext = extOption;
+  }
+
+  if (expanded !== null) {
+    refreshOptions.expanded = expanded;
+  }
+
+  if (includeIgnored) {
+    refreshOptions.includeIgnored = true;
+  }
+
+  return {
+    type: 'clientAction',
+    action: 'web.uploadCommand',
+    payload: {
+      command: commandAlias,
+      subcommand: 'import',
+      arguments: { dir: targetDir },
+      options: {},
+      multiple: true,
+      refresh: {
+        command: commandAlias,
+        subcommand: 'tree',
+        arguments: {
+          rest: displayPath === '.' ? [] : [displayPath],
+        },
+        options: refreshOptions,
+        revealPathOption: 'reveal',
+      },
+    },
   };
 }
 
@@ -468,8 +553,16 @@ function fileTreeRowActionsMenu(props: {
   displayPath: string;
   extOption: string | null;
   expandedPaths: Set<string>;
+  includeIgnored: boolean;
 }): WebNode {
-  const { row, commandAlias, displayPath, extOption, expandedPaths } = props;
+  const {
+    row,
+    commandAlias,
+    displayPath,
+    extOption,
+    expandedPaths,
+    includeIgnored,
+  } = props;
 
   const formAction = (kind: FileTreeFormKind) =>
     fileTreeFormAction({
@@ -507,8 +600,54 @@ function fileTreeRowActionsMenu(props: {
                 action: formAction('create-folder'),
               },
             },
+            {
+              type: 'element' as const,
+              tag: 'menuItem' as const,
+              props: {
+                label: 'Upload here…',
+                action: uploadFolderAction({
+                  commandAlias,
+                  targetDir: row.relativePosix,
+                  displayPath,
+                  extOption,
+                  expandedPaths,
+                  includeIgnored,
+                }),
+              },
+            },
+            ...(!includeIgnored
+              ? [
+                  {
+                    type: 'element' as const,
+                    tag: 'menuItem' as const,
+                    props: {
+                      label: 'Show ignored files',
+                      action: treeRefreshAction({
+                        commandAlias,
+                        rest: [row.relativePosix],
+                        extOption,
+                        expandedPaths: new Set(),
+                        revealPath: null,
+                        includeIgnored: true,
+                      }),
+                    },
+                  },
+                ]
+              : []),
           ]
-        : []),
+        : [
+            {
+              type: 'element' as const,
+              tag: 'menuItem' as const,
+              props: {
+                label: 'Download',
+                action: downloadFileAction({
+                  commandAlias,
+                  relativePosix: row.relativePosix,
+                }),
+              },
+            },
+          ]),
       {
         type: 'element',
         tag: 'menuItem',
@@ -599,6 +738,7 @@ function fileTreeSummaryLine(params: {
   extOption: string | null;
   expandedPaths: Set<string>;
   revealPath: string | null;
+  includeIgnored: boolean;
 }): WebNode {
   const {
     row,
@@ -607,6 +747,7 @@ function fileTreeSummaryLine(params: {
     extOption,
     expandedPaths,
     revealPath,
+    includeIgnored,
   } = params;
 
   const action = row.isDirectory
@@ -616,6 +757,7 @@ function fileTreeSummaryLine(params: {
         extOption,
         expandedPaths: new Set(),
         revealPath: null,
+        includeIgnored,
       })
     : viewFileAction({
         commandAlias,
@@ -685,10 +827,17 @@ function fileTreeSummaryLine(params: {
         displayPath,
         extOption,
         expandedPaths,
+        includeIgnored,
       }),
     ],
   };
 }
+
+type ReadTreeDirectoryProps = {
+  dir: string;
+  signal: AbortSignal;
+  includeIgnored: boolean;
+};
 
 type FileTreePageContext = {
   commandAlias: string;
@@ -696,10 +845,10 @@ type FileTreePageContext = {
   extOption: string | null;
   expandedPaths: Set<string>;
   revealPath: string | null;
+  includeIgnored: boolean;
   readDirectory:
     | ((
-        dir: string,
-        signal: AbortSignal,
+        props: ReadTreeDirectoryProps,
       ) => Promise<Extract<ListWorkspaceDirectoryResult, { type: 'ok' }>>)
     | null;
   inlineRows: WorkspaceTreeListRow[] | null;
@@ -728,7 +877,11 @@ function directoryFragment({
   }
 
   const fragmentId = registerWebFragment(async (signal) => {
-    const { rows } = await readDirectory(dir, signal);
+    const { rows } = await readDirectory({
+      dir,
+      signal,
+      includeIgnored: context.includeIgnored,
+    });
 
     return { nodes: fileTreePage({ context, dir, after, rows }) };
   });
@@ -746,12 +899,60 @@ function directoryFragment({
   };
 }
 
+function showIgnoredFragment({
+  context,
+  dir,
+}: {
+  context: FileTreePageContext;
+  dir: string;
+}): WebNode {
+  const readDirectory = context.readDirectory!;
+
+  const unlockedContext: FileTreePageContext = {
+    ...context,
+    includeIgnored: true,
+  };
+
+  const fragmentId = registerWebFragment(async (signal) => {
+    const { rows } = await readDirectory({
+      dir,
+      signal,
+      includeIgnored: true,
+    });
+
+    return {
+      nodes: fileTreePage({
+        context: unlockedContext,
+        dir,
+        after: null,
+        rows,
+      }),
+    };
+  });
+
+  return {
+    type: 'element',
+    tag: 'fragment',
+    props: {
+      fragmentId,
+      label: 'Show ignored files',
+      lazyLoadingLabel: 'Loading ignored files…',
+    },
+  };
+}
+
 function fileTreeRow(
   context: FileTreePageContext,
   row: WorkspaceTreeListRow,
 ): WebNode {
-  const { commandAlias, displayPath, extOption, expandedPaths, revealPath } =
-    context;
+  const {
+    commandAlias,
+    displayPath,
+    extOption,
+    expandedPaths,
+    revealPath,
+    includeIgnored,
+  } = context;
 
   return {
     type: 'element',
@@ -776,6 +977,7 @@ function fileTreeRow(
         extOption,
         expandedPaths,
         revealPath,
+        includeIgnored,
       }),
       ...(row.isDirectory
         ? [
@@ -854,7 +1056,15 @@ function fileTreePage({
     last = row;
   }
 
-  return nodes.length ? nodes : [textNode('(empty directory)')];
+  if (nodes.length > 0) {
+    return nodes;
+  }
+
+  if (!context.includeIgnored && after === null && context.readDirectory) {
+    return [showIgnoredFragment({ context, dir })];
+  }
+
+  return [textNode('(empty directory)')];
 }
 
 type RenderFileTreeBrowserWebProps = Omit<
@@ -894,6 +1104,10 @@ export function renderFileTreeBrowserWeb(
 
   if (props.extOption !== null) {
     openTreeOptions.ext = props.extOption;
+  }
+
+  if (props.includeIgnored) {
+    openTreeOptions.includeIgnored = true;
   }
 
   const controlsRow: WebNode = {
