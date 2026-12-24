@@ -48,6 +48,7 @@ export function renderTreeForWeb(props: RenderTreeForWebProps): WebNodeRoot {
 
   return renderFileTreeBrowserWeb({
     commandAlias: props.commandAlias,
+    workspaceRoot,
     list: listWorkspaceDirectoryEntries(source),
     extOption: props.extOption,
     expandedPaths,

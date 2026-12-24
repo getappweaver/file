@@ -13,6 +13,7 @@ import {
   type MarkdownTableRow,
   type MarkdownTableSegment,
 } from '@src/web/markdown-table';
+import { webDownloadTransferTarget } from '@src/web/transfer-protocol';
 import type { WebAction, WebNode, WebNodeRoot } from '@src/web/ui-schema';
 import { row, stack, textBlock } from '@src/web/widgets';
 
@@ -456,10 +457,10 @@ export function renderFileViewWeb(props: RenderFileViewWebProps): WebNodeRoot {
 
   const metaParts = [
     ...(r.truncated ? [textBlock('truncated', 'warning')] : []),
-    ...(r.binary && r.imageDataUrl === null
+    ...(r.binary && r.imageDataUrl === null && r.mediaKind === null
       ? [textBlock('binary', 'warning')]
       : []),
-    ...(r.binary && r.imageDataUrl !== null
+    ...(r.binary && (r.imageDataUrl !== null || r.mediaKind !== null)
       ? [textBlock(formatByteSize(r.byteLength), 'muted')]
       : []),
   ];
@@ -514,6 +515,33 @@ export function renderFileViewWeb(props: RenderFileViewWebProps): WebNodeRoot {
               src: r.imageDataUrl,
               alt: r.relativePath,
               className: 'web-file-view-image',
+            },
+          },
+        ],
+      });
+    } else if (r.mediaKind !== null && r.mediaTransferId !== null) {
+      rows.push({
+        type: 'element',
+        tag: 'box',
+        props: {
+          className: 'web-file-view-media-wrap',
+        },
+        children: [
+          {
+            type: 'element',
+            tag: r.mediaKind,
+            props: {
+              src: webDownloadTransferTarget(r.mediaTransferId),
+              alt: r.relativePath,
+              mediaCacheKey: `${r.relativePath}:${r.byteLength}`,
+              ...(r.mediaMimeType === null
+                ? {}
+                : { mediaMimeType: r.mediaMimeType }),
+              mediaByteLength: r.byteLength,
+              className:
+                r.mediaKind === 'video'
+                  ? 'web-file-view-video'
+                  : 'web-file-view-audio',
             },
           },
         ],

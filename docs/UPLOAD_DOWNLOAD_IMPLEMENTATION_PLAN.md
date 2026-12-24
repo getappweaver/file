@@ -38,3 +38,13 @@ Durable progress record for Todo #207 (`upload & download files`).
 - [x] Inline image preview (up to 1 MB) + **Download** button for binary/image files in `plugins/file/commands/view/` (covers File tree view and `@path` resource views)
 - [x] `Show ignored files` recursive reveal in File tree (`plugins/file/commands/tree/`) for empty/ignored folders and folder `⋮` menus
 - [x] User device verification of desktop attach/paste/drop and Android Companion attach + Gboard image paste
+
+## Phase 4: Inline Audio/Video Playback (Todo #566)
+
+Buffer-first playback for imperfect connectivity: the transfer is fully downloaded to local storage, then played inline. Desktop/PWA uses OPFS (`navigator.storage`) with an in-memory blob fallback; Android Companion uses a native cache (`cacheDir/companion-media-v1`) filled through the signed transfer bridge and served to the WebView with HTTP range support — OPFS fetch is not used on Companion because WebView requests cannot reach the host or carry device proofs.
+
+- [x] Generic `audio`/`video` WebNode tags + `poster`/`mediaCacheKey`/`mediaMimeType`/`mediaByteLength` props (`src/web/ui-schema.ts`), rendered by `WebMediaElement` (`web/src/components/web-node/WebMediaElement.tsx`)
+- [x] File view detects audio/video by extension, registers a media download transfer (`plugins/file/commands/view/handler.ts`), and renders the media element with Download retained (`plugins/file/commands/view/renderers/web.ts`)
+- [x] Desktop/PWA auto-buffer: authenticated fetch streamed into OPFS with progress, reused when the installed copy matches `mediaByteLength`; blob fallback when OPFS is unavailable
+- [x] Companion native buffer: `transfer_prepare_media` bridge downloads via `mediaClient` (no call deadline) to cache with size validation, WebView intercept serves `/media/<hash>` with single-range 200/206/416 responses; host download request deadline disabled for FIPS buffering
+- [ ] User device verification on Android Companion (buffer + seek) and desktop browser (OPFS reuse)

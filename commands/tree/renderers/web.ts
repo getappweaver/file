@@ -1,3 +1,5 @@
+import { resolve } from 'path';
+
 import { WEB_FRAGMENT_MAX_BYTES } from '@src/web/fragment-protocol';
 import { registerWebFragment } from '@src/web/fragments';
 import type { WebAction, WebNode, WebNodeRoot } from '@src/web/ui-schema';
@@ -109,6 +111,14 @@ function downloadFileAction({
       arguments: { path: relativePosix },
       options: {},
     },
+  };
+}
+
+function copyPathAction(text: string): WebAction {
+  return {
+    type: 'clientAction',
+    action: 'clipboard.writeText',
+    payload: { text },
   };
 }
 
@@ -551,6 +561,7 @@ function fileTreeRowActionsMenu(props: {
   row: WorkspaceTreeListRow;
   commandAlias: string;
   displayPath: string;
+  workspaceRoot: string | null;
   extOption: string | null;
   expandedPaths: Set<string>;
   includeIgnored: boolean;
@@ -559,6 +570,7 @@ function fileTreeRowActionsMenu(props: {
     row,
     commandAlias,
     displayPath,
+    workspaceRoot,
     extOption,
     expandedPaths,
     includeIgnored,
@@ -652,6 +664,28 @@ function fileTreeRowActionsMenu(props: {
         type: 'element',
         tag: 'menuItem',
         props: {
+          label: 'Copy relative path',
+          action: copyPathAction(row.relativePosix),
+        },
+      },
+      ...(workspaceRoot !== null
+        ? [
+            {
+              type: 'element' as const,
+              tag: 'menuItem' as const,
+              props: {
+                label: 'Copy full path',
+                action: copyPathAction(
+                  resolve(workspaceRoot, row.relativePosix),
+                ),
+              },
+            },
+          ]
+        : []),
+      {
+        type: 'element',
+        tag: 'menuItem',
+        props: {
           label: 'Rename…',
           action: formAction('rename'),
         },
@@ -735,6 +769,7 @@ function fileTreeSummaryLine(params: {
   row: WorkspaceTreeListRow;
   commandAlias: string;
   displayPath: string;
+  workspaceRoot: string | null;
   extOption: string | null;
   expandedPaths: Set<string>;
   revealPath: string | null;
@@ -744,6 +779,7 @@ function fileTreeSummaryLine(params: {
     row,
     commandAlias,
     displayPath,
+    workspaceRoot,
     extOption,
     expandedPaths,
     revealPath,
@@ -825,6 +861,7 @@ function fileTreeSummaryLine(params: {
         row,
         commandAlias,
         displayPath,
+        workspaceRoot,
         extOption,
         expandedPaths,
         includeIgnored,
@@ -842,6 +879,7 @@ type ReadTreeDirectoryProps = {
 type FileTreePageContext = {
   commandAlias: string;
   displayPath: string;
+  workspaceRoot: string | null;
   extOption: string | null;
   expandedPaths: Set<string>;
   revealPath: string | null;
@@ -948,6 +986,7 @@ function fileTreeRow(
   const {
     commandAlias,
     displayPath,
+    workspaceRoot,
     extOption,
     expandedPaths,
     revealPath,
@@ -974,6 +1013,7 @@ function fileTreeRow(
         row,
         commandAlias,
         displayPath,
+        workspaceRoot,
         extOption,
         expandedPaths,
         revealPath,

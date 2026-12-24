@@ -263,6 +263,25 @@ a.web-file-view-line-number:focus-visible {
   object-fit: contain;
 }
 
+.web-file-view-media-wrap.web-box {
+  width: 100%;
+  padding: 0.35rem;
+  box-sizing: border-box;
+  background: var(--color-surface-alt, rgba(0, 0, 0, 0.2));
+}
+
+.web-file-view-video {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  background: #000;
+}
+
+.web-file-view-audio {
+  display: block;
+  width: 100%;
+}
+
 ${fileBreadcrumbCss}
 
 ${fileOpenTimelineButtonCss}
