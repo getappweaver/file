@@ -5,6 +5,7 @@ export const treeDefinition = (
   alias: string,
 ): SubcommandDefinition => ({
   name: 'tree',
+  webSessionRestore: true,
   summary:
     'Print a text tree of the workspace (depth, folder, extension filter). Web UI loads folders lazily.',
   aliases: [],

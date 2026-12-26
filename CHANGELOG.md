@@ -4,9 +4,13 @@ All notable changes for each version are listed under the corresponding `v*.*.*`
 Tags and this file are updated by the post-commit hook when you commit with `--patch`, `--minor`, or `--major` (see CONTRIBUTING.md).
 You can also run `bun run release:changelog` to rewrite this file from tags.
 
+## [v4.11.0] - 2026-12-26
+
+- feat: restore File tree and view across session switches (32251aa)
+
 ## [v4.10.0] - 2026-12-24
 
-- feat: add file path copying and media previews (184c0ed)
+- feat: add file path copying and media previews (eb570bb)
 
 ## [v4.9.0] - 2026-12-21
 

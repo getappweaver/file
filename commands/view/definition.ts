@@ -5,6 +5,7 @@ export const viewDefinition = (
   alias: string,
 ): SubcommandDefinition => ({
   name: 'view',
+  webSessionRestore: true,
   summary:
     'Preview a file under the workspace (path relative to workspace root).',
   aliases: [],

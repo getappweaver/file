@@ -1007,6 +1007,7 @@ function fileTreeRow(
         row.isDirectory &&
         (expandedPaths.has(row.relativePosix) ||
           revealPath?.startsWith(`${row.relativePosix}/`) === true),
+      ...(row.isDirectory ? { autoLoadExpandedFragments: true as const } : {}),
     },
     children: [
       fileTreeSummaryLine({
@@ -1277,6 +1278,10 @@ export function renderFileTreeBrowserWeb(
     meta: {
       command: props.commandAlias,
       subcommand: 'tree',
+      arguments: { rest: displayPath === '.' ? [] : [displayPath] },
+      options: openTreeOptions,
+    },
+    sessionRestorePayload: {
       arguments: { rest: displayPath === '.' ? [] : [displayPath] },
       options: openTreeOptions,
     },

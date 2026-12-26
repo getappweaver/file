@@ -710,11 +710,17 @@ export function renderFileViewWeb(props: RenderFileViewWebProps): WebNodeRoot {
     ...(Object.keys(viewOptions).length > 0 ? { options: viewOptions } : {}),
   };
 
+  const sessionRestorePayload = {
+    arguments: { path: r.relativePath },
+    options: viewOptions,
+  };
+
   if (rootTree.type !== 'element') {
     return {
       kind: 'ui',
       version: 1,
       meta: viewMeta,
+      sessionRestorePayload,
       tree: rootTree,
       stylesheets: [filePluginViewStylesheet],
     };
@@ -724,6 +730,7 @@ export function renderFileViewWeb(props: RenderFileViewWebProps): WebNodeRoot {
     kind: 'ui',
     version: 1,
     meta: viewMeta,
+    sessionRestorePayload,
     tree: {
       ...rootTree,
       props: {
